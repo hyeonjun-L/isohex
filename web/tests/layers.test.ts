@@ -127,6 +127,30 @@ describe('칸 색 번호', () => {
     for (let i = 0; i < N; i++) if (reb.cell[i] < 0) expect(L.classes[i]).toBe(-1)
   })
 
+  it('칸 한 마디 — 데스크톱 말풍선(W01 ⑥): 값은 자리 카드 · 비교함과 같은 말로', () => {
+    const cafe = ind.find((x) => x.nm === '카페')!
+    const v = read<{ v: (number | null)[] }>(`ind/${cafe.k}.json`).v
+    const P = potLayer(v, cafe.nm)
+    const est = v.findIndex((x) => x != null && x >= 150 && x < 250), none = v.findIndex((x) => x == null)
+    expect(P.cellText(est)).toBe('카페 매출 수준 20% 높음 (추정)')
+    expect(P.cellText(none)).toBe('카페 매출 수준 추정 안 함')
+    const big = v.findIndex((x) => x != null && x >= 2450 && x < 2550)
+    if (big >= 0) expect(P.cellText(big)).toBe('카페 매출 수준 3.5배 (추정)')
+    expect(storeLayer(cells.n300).cellText(0)).toBe(`반경 300m 가게 ${cells.n300[0].toLocaleString('ko-KR')}곳`)
+    // 1층 임대료 — 상권 안은 그 상권 값(자리 카드의 pyText와 같은 글), 밖은 '조사 상권 밖'
+    const R = rentLayer(reb.cell, reb.rents)
+    const inR = reb.cell.findIndex((r) => r >= 0), outR = reb.cell.findIndex((r) => r < 0)
+    const r0 = reb.rents[reb.cell[inR]]
+    expect(R.cellText(inR)).toBe(`1층 임대료 ${pyText(r0.v['대표1층']!)} (3.3㎡당, ${r0.n} 상권)`)
+    expect(R.cellText(outR)).toBe('1층 임대료 — 조사 상권 밖')
+    // 같은 업종 · 새 가게 — 이 칸과 둘레를 함께 센 곳 수
+    const nr = near('I21201'), j = nr.findIndex((x) => x > 1000) < 0 ? nr.findIndex((x) => x > 0) : nr.findIndex((x) => x > 1000)
+    expect(sameLayer(nr, '카페', '2026년 2분기').cellText(j)).toBe(`같은 업종 카페 ${nr[j].toLocaleString('ko-KR')}곳 (이 칸 + 둘레)`)
+    expect(sameLayer(nr, '무인 빨래방', '2025년 4분기', { label: '빨래방' }).cellText(j)).toBe(`손님을 나누는 가게 ${nr[j].toLocaleString('ko-KR')}곳 (이 칸 + 둘레)`)
+    expect(entryLayer(Int32Array.from([0, 3]), '카페', '2025Q1~Q2').cellText(1)).toBe('새로 생긴 카페 3곳 (이 칸 + 둘레, 2025년 상반기)')
+    expect(unmLayer(Int32Array.from([2]), '무인 빨래방', 647, 1165, '2025년 말').cellText(0)).toBe('무인 가게 2곳 (이 칸 + 둘레)')
+  })
+
   it('단계가 적으면 색을 고르게 벌린다 — 가장 높은 단계는 가장 진하게', () => {
     expect([0, 1, 2, 3, 4, 5].map((j) => spread(j, 6, 6))).toEqual([0, 1, 2, 3, 4, 5])
     expect([0, 1, 2, 3].map((j) => spread(j, 4, 6))).toEqual([0, 2, 3, 5])

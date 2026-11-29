@@ -26,7 +26,8 @@ import BoxPanel from './ui/BoxPanel'
 import ProtoPanel from './ui/ProtoPanel'
 import ShowBar from './ui/ShowBar'
 import MapLegend, { type MapLegendSpec } from './ui/MapLegend'
-import FindPanel, { FindKeys } from './ui/FindPanel'
+import FindPanel, { FindKeys, candTipText } from './ui/FindPanel'
+import CellTip, { type TipText } from './ui/CellTip'
 import CheckPanel from './ui/CheckPanel'
 import FitPanel from './ui/FitPanel'
 import Home from './ui/Home'
@@ -251,7 +252,8 @@ export default function App() {
       label: '비교함',
     }
   }, [boxOn, box, data])
-  const panelW = boxOn ? Math.max(360, Math.min(210 + box.length * 150, window.innerWidth - 440)) : 360
+  // 데스크톱 패널 너비 — 400px, 비교함은 표 폭(셋이면 780px, 화면 다시 잡기 W03). 지도는 400px 넘게 남긴다
+  const panelW = boxOn ? Math.max(400, Math.min(174 + box.length * 202, 780, window.innerWidth - 400)) : 400
   const toggleBox = (i: number) => setBox((b) => (b.includes(i) ? b.filter((x) => x !== i) : b.length < BOX_MAX ? [...b, i] : b))
 
   // 후보 찾기 — 순서는 고른 것이 이 업종에 있으면 그것, 아니면 기본(매출 수준이 있으면 그것, 없으면 주민 순)
@@ -311,11 +313,12 @@ export default function App() {
   const legend = useMemo((): MapLegendSpec | null => {
     if (tab === 'find') {
       if (!find.look) return null
-      const cols = MAP_COLORS.time[theme]
+      const cols = MAP_COLORS.time[theme], tl = timeLegend(fs.min)
       return {
         title: `기준점에서 ${MODE_NM[fs.by]}로 걸리는 시간${fs.by !== 'walk' ? ` — ${PER_NM[fs.at]}` : ''}`,
         sub: null,
-        items: timeLegend(fs.min).map((it) => ({ label: it.label, color: cols[it.c] })),
+        items: tl.map((it) => ({ label: it.label, color: cols[it.c] })),
+        codes: tl.map((it) => it.c),
         none: null,
         ...timeTicks(fs.min),
         mid: null,
@@ -324,7 +327,7 @@ export default function App() {
     if (!layer) return null
     const cols = MAP_COLORS[layer.show][theme]
     const { words, ...lg } = layer.legend
-    return { ...lg, items: lg.items.map((it) => ({ label: it.label, color: cols[it.c] })), ends: words ? [words.lo, words.hi] : null, mid: words?.mid ?? null }
+    return { ...lg, items: lg.items.map((it) => ({ label: it.label, color: cols[it.c] })), codes: lg.items.map((it) => it.c), ends: words ? [words.lo, words.hi] : null, mid: words?.mid ?? null }
   }, [tab, find.look, fs.by, fs.at, fs.min, layer, theme])
   // 후보 찾기 · 비교함은 후보 · 담은 곳을 화면에 맞춰 보여 주므로 왼쪽 위 모서리에도 번호가 온다 — 범례를 접어 덜 가리게
   const legendIsOpen = legendOpen ?? (!narrow && (tab === 'map' || tab === 'home'))
@@ -338,6 +341,24 @@ export default function App() {
   const mapTop = narrow ? (picking1 ? 72 : 124) : 68
   // 폰 범례가 설 높이 — 칩 줄 아래부터 시트 위 끝(12px 띄움)까지. 모자라면 범례를 감춘다(ui/MapLegend)
   const legendRoom = narrow && sheetSize ? sheetSize.stage - sheetSize.sheet - 12 - mapTop - 8 : null
+  // 칸마다 색 번호 — 지도와 범례의 '이 칸' 표시가 함께 쓴다
+  const mapClasses = tab === 'find' ? find.classes : layer?.classes ?? null
+  // 칸 말풍선(데스크톱, W01 ⑥ · W02) — 칸 이름(번호 핀이 선 칸은 번호부터) · 지금 칠한 값 한 마디 · 누르면 무엇이 되나.
+  // 후보는 목록 줄과 같은 말로 시간 · 값 · 가까운 역
+  const tipText = (i: number): TipText | null => {
+    if (!data) return null
+    const [dong, gu] = data.dongs[data.cells.dong[i]].split('|')
+    const look = tab === 'find' ? findLook : boxLook
+    const no = look ? look.cands.indexOf(i) + 1 : 0
+    const title = `${no ? `${no} ` : ''}${dong} · ${gu}`
+    if (tab === 'find' && pickBase) return { title, sub: '누르면 여기가 기준점' }
+    if (tab === 'find') {
+      if (no && find.query && find.base) return { title, sub: candTipText(find, i, sort, fs.by, industry, kindRow), pin: true }
+      const t = find.times?.[i]
+      return { title, sub: t != null && find.look ? `기준점에서 ${MODE_NM[fs.by]} ${timeText(t)} · 누르면 자리\u00a0카드` : '누르면 자리\u00a0카드' }
+    }
+    return { title, sub: layer ? `${layer.cellText(i)} · 누르면 자리\u00a0카드` : '누르면 자리\u00a0카드', pin: no > 0 }
+  }
 
   // 화면 옮기기 — 폰 시트는 그 화면이 쉬는 높이로(restSheet). 업종 둘을 고르고 오면 견주기라 반(sh)
   const go = (t: Tab, sh?: Sheet, k: string | null = kind) => {
@@ -612,7 +633,7 @@ export default function App() {
         <Suspense fallback={<div className="map map-wait" aria-busy="true" />}>
         <MapView
           data={data}
-          classes={tab === 'find' ? find.classes : layer?.classes ?? null}
+          classes={mapClasses}
           mode={tab === 'find' ? 'time' : layer?.show ?? 'store'}
           hatch={(tab === 'map' || tab === 'home') && layer?.legend.none?.look === 'hatch'}
           theme={theme}
@@ -633,6 +654,7 @@ export default function App() {
         />
         </Suspense>
         </MapBoundary>
+        {!narrow && <CellTip text={tipText} selected={selected} left={panelW + 12} top={mapTop} />}
         {/* 폰 — 지도 위 맨 위에 떠 있는 찾기 칸(후보 찾기면 조건 띠) */}
         {narrow && <div className="topbar">{strip ?? search}</div>}
         {/* 칩 줄 — 업종 칩 + 칠할 것(처음 화면 · 동네 보기), 그 아래 알림 · 예시 안내. 폰은 찾기 칸 아래, 데스크톱은 패널 오른쪽 위 */}
@@ -660,6 +682,9 @@ export default function App() {
               room={legendRoom}
               extra={tab === 'find' ? <FindKeys min={fs.min} kind={!!kindRow} fade={MAP_COLORS.time[theme][1]} /> : null}
               foot={tab === 'find' && kindRow && find.result ? <><span className="sw-dot" aria-hidden="true" />후보 — 번호는 목록에</> : null}
+              classes={mapClasses}
+              sel={selected}
+              here={!narrow}
             />
           </div>
         )}

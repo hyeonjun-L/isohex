@@ -6,7 +6,8 @@ import ShareButton from './ShareButton'
 
 // 비교함 (마스터플랜 W7.4 '비교함' · 와이어프레임 D3 · 화면 다시 잡기 S21 · W04) — 담은 자리 최대 5곳을 같은 줄로 나란히, 줄마다 가장 높은·낮은 값을 글자로.
 // 지도는 위에서 보기 + 번호. 값은 지금 고른 업종으로 읽는다(core/box.ts).
-// 폰은 옆으로 밀지 않게 항목마다 세 곳을 세로로(번호 · 값 · 표시 · 덧말), 모든 곳이 같은 값이면 한 줄('모두 번화가'). 데스크톱은 표(10단계에서 패널을 표 폭으로)
+// 폰은 옆으로 밀지 않게 항목마다 세 곳을 세로로(번호 · 값 · 표시 · 덧말), 모든 곳이 같은 값이면 한 줄('모두 번화가').
+// 데스크톱은 표 — 패널이 표 폭(780px까지)으로 넓어진다(W03). 항목 덧말은 '기록 · ' · '추정 · '으로 시작하고, 곳마다 같은 생존은 표 아래 알림으로
 
 interface Props {
   /** 담은 칸 — 담은 순서가 번호 */
@@ -26,6 +27,9 @@ interface Props {
 
 /** 머리 꼬리표 — 기록(이 동네 가게당 월매출) · 추정(매출 수준). 자리 카드와 같은 말 */
 const TAG: Record<string, { cls: string; nm: string }> = { sales: { cls: 'ktag ktag-rec', nm: '기록' }, pot: { cls: 'ktag ktag-est', nm: '추정' } }
+/** 꼬리표가 붙는 항목이면 이름에서 '(추정)'을 뗀다 — 꼬리표(폰) · 덧말 머리(데스크톱)가 대신 말한다 */
+const tagOf = (r: BoxRow) => (r.cells || r.key === 'pot' ? TAG[r.key] : undefined)
+const labelOf = (r: BoxRow) => (tagOf(r)?.nm === '추정' ? r.label.replace(/ \(추정\)$/, '') : r.label)
 /** 값 — 가까운 역은 '망원역 250m'처럼 이름과 거리를 한 덩이로 */
 const cellV = (r: BoxRow, c: BoxCell) => (r.key === 'station' && !c.none && c.sub ? `${c.v} ${c.sub}` : c.v)
 const cellSub = (r: BoxRow, c: BoxCell) => (r.key === 'station' && !c.none ? null : c.sub)
@@ -43,8 +47,8 @@ function oneLine(r: BoxRow, heads: { title: string }[]): [string, string | undef
 
 /** 폰 — 항목 하나: 머리(꼬리표 · 이름 · 덧말) + 곳마다 한 줄. 모든 곳이 같으면 한 줄 */
 function BoxList({ r, heads }: { r: BoxRow; heads: { title: string; sub: string }[] }) {
-  const tag = r.cells || r.key === 'pot' ? TAG[r.key] : undefined
-  const label = tag?.nm === '추정' ? r.label.replace(/ \(추정\)$/, '') : r.label
+  const tag = tagOf(r)
+  const label = labelOf(r)
   const one = oneLine(r, heads)
   if (one) {
     const [v, sub] = one
@@ -94,6 +98,8 @@ export default function BoxPanel({ box, heads, rows, kindNm, onCard, onRemove, o
     )
   }
   const note = '높은 값이 늘 좋은 건 아니에요 — 같은 업종이 많으면 손님을 나눠 갖고, 가게가 많은 곳은 임대료도 높아요. 매출 수준과 가게당 월매출은 추정값이에요.'
+  // 데스크톱 — 곳마다 같은 생존(업종 값)은 표 줄 대신 아래 알림 첫 문장으로 (W03)
+  const surv = !narrow ? rows?.find((r) => r.key === 'surv' && r.span) : undefined
   return (
     <section className="box" aria-label="비교함" data-testid="box">
       <div className="card-head">
@@ -143,28 +149,31 @@ export default function BoxPanel({ box, heads, rows, kindNm, onCard, onRemove, o
                 {heads.map((h, j) => (
                   <th scope="col" key={box[j]}>
                     <span className="box-no" aria-hidden="true">{j + 1}</span>
-                    <span className="box-h">{h.title}<span className="hint cell-sub">{h.sub}</span></span>
+                    <span className="box-h">{h.title}<span className="bh-gu">{h.sub}</span></span>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.key} data-testid={`box-${r.key}`}>
-                  <th scope="row">{r.label}{r.hint && <span className="hint cell-sub">{r.hint}</span>}</th>
-                  {r.span ? (
-                    <td colSpan={n}>{r.span}</td>
-                  ) : (
-                    r.cells!.map((c, j) => (
-                      <td key={box[j]} className={`box-cell${c.none ? ' none' : ''}`}>
-                        <span className="bc-v">{c.v}</span>
-                        {c.mark && <span className="mark-tag">{c.mark}</span>}
-                        {c.sub && <span className="hint cell-sub">{c.sub}</span>}
-                      </td>
-                    ))
-                  )}
-                </tr>
-              ))}
+              {rows.filter((r) => r !== surv).map((r) => {
+                const tag = tagOf(r), sub = r.hint ? `${tag ? `${tag.nm} · ` : ''}${r.hint}` : tag?.nm
+                return (
+                  <tr key={r.key} data-testid={`box-${r.key}`}>
+                    <th scope="row">{labelOf(r)}{sub && <span className="hint cell-sub">{sub}</span>}</th>
+                    {r.span ? (
+                      <td colSpan={n} className="box-span">{r.span}</td>
+                    ) : (
+                      r.cells!.map((c, j) => (
+                        <td key={box[j]} className={`box-cell${c.none ? ' none' : ''}`}>
+                          <span className="bc-v">{cellV(r, c)}</span>
+                          {c.mark && <span className="mark-tag">{c.mark}</span>}
+                          {cellSub(r, c) && <span className="hint cell-sub">{cellSub(r, c)}</span>}
+                        </td>
+                      ))
+                    )}
+                  </tr>
+                )
+              })}
               <tr className="box-acts">
                 <th scope="row"><span className="sr">할 일</span></th>
                 {box.map((i, j) => (
@@ -178,7 +187,13 @@ export default function BoxPanel({ box, heads, rows, kindNm, onCard, onRemove, o
           </table>
         </div>
       )}
-      <p className="knote"><IcoWarn size={16} /><span>{note}</span></p>
+      <p className="knote">
+        <IcoWarn size={16} />
+        <span>
+          {surv && <span data-testid={`box-${surv.key}`}>{surv.label}은 {surv.span}. </span>}
+          {note}
+        </span>
+      </p>
     </section>
   )
 }

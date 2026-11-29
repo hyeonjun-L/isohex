@@ -97,14 +97,14 @@ input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible { box-
 /* .stage를 붙여 우선순위를 올린다 — 지도 라이브러리 CSS(.maplibregl-map { position: relative })를 늦게 받게 되어 뒤에 온다 */
 .stage .map { position: absolute; inset: 0; }
 
+/* 데스크톱 패널 — 왼쪽에 붙은 400px(비교함은 표 폭까지, App의 panelW → --pw). 오른쪽 끝에 선 1px + 그림자 (화면 다시 잡기 W01) */
 .panel {
-  position: absolute; top: 12px; left: 12px; bottom: 12px;
-  width: 360px; max-width: calc(100% - 24px);
+  position: absolute; top: 0; left: 0; bottom: 0;
+  width: var(--pw, 400px); max-width: 100%;
   overflow: hidden;
   display: flex; flex-direction: column;
   background: var(--surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-float);
+  box-shadow: 1px 0 0 var(--line), 4px 0 16px rgba(0, 0, 0, 0.12);
   z-index: 2;
 }
 /* 데스크톱 패널 맨 위 — 찾기 칸(후보 찾기면 조건 띠). 넘겨 보는 것은 아래 몸통뿐 */
@@ -419,7 +419,7 @@ input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible { box-
 
 /* 칩 줄 · [A | B] · 알림 · 예시 안내 — 데스크톱은 패널 오른쪽 위(패널 너비 --pw, 오른쪽 지도 단추 자리는 비운다), 폰은 찾기 칸 아래.
    틀에는 z-index를 주지 않는다 — 예시 안내(3)만 패널(2) 위로 올라오게, 나머지(2)는 폰에서 시트가 덮으면 시트 아래로 */
-.map-top { position: absolute; top: 12px; left: calc(var(--pw, 360px) + 24px); right: 68px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.map-top { position: absolute; top: 12px; left: calc(var(--pw, 400px) + 12px); right: 68px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
 .map-top > * { position: relative; z-index: 2; }
 /* 칩 줄 — 업종 칩(꽉 찬 먹) + 칠할 것(고르면 ✓ + 먹 2px 테). 넘치면 옆으로 밀어 본다 */
 .show-chips { display: flex; gap: 8px; max-width: calc(100% + 8px); overflow-x: auto; scrollbar-width: none; pointer-events: auto; padding: 4px; margin: -4px; }
@@ -471,8 +471,10 @@ input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible { box-
   .map-ctrl { top: calc(var(--map-top, 124px) + 12px + env(safe-area-inset-top)); }
 }
 
-/* 범례 자리 — 폰은 시트 위 끝에서 12px 위(시트를 끌면 함께 움직인다, --sheet-h), 데스크톱은 지도 왼쪽 아래 */
-.legend-dock { position: absolute; z-index: 1; left: calc(var(--pw, 360px) + 24px); bottom: 12px; display: flex; max-width: min(340px, calc(100% - var(--pw, 360px) - 36px)); pointer-events: none; }
+/* 범례 자리 — 폰은 시트 위 끝에서 12px 위(시트를 끌면 함께 움직인다, --sheet-h), 데스크톱은 지도 왼쪽 아래.
+   데스크톱은 아래 끝에서 36px — 오른쪽 아래 지도 출처 한 줄(길 © OpenStreetMap · 자료 …)이 범례 아래 줄을 덮지 않게.
+   비교함처럼 지도가 좁거나 후보 찾기처럼 출처가 길면 출처가 범례 밑까지 온다(디자인 W01의 범례 위 끝 688px과도 맞다) */
+.legend-dock { position: absolute; z-index: 1; left: calc(var(--pw, 400px) + 12px); bottom: 36px; display: flex; max-width: min(340px, calc(100% - var(--pw, 400px) - 24px)); pointer-events: none; }
 .legend-dock > * { pointer-events: auto; }
 @media (max-width: 639px) {
   .legend-dock { left: 12px; bottom: calc(var(--sheet-h, 0px) + 12px); max-width: calc(100% - 80px); }
@@ -516,6 +518,18 @@ input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible { box-
 .ml-none-sw { width: 34px; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.35); }
 .ml-foot { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); line-height: 16px; color: var(--ink-2); }
 .sw-dot { flex: none; width: 10px; height: 10px; margin: 0 4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+/* 범례의 '이 칸' (화면 다시 잡기 W01 ⑦) — 마우스를 올린 칸(없으면 고른 칸)이 어느 단계인지. 막대 위 ▼, 편 목록은 그 줄을 진하게,
+   데스크톱은 범례 바로 위 꼬리표 '이 칸 — 10~40% 높음'(범례 상자는 펴면 안에서 넘겨 보므로 상자 밖 범례 자리에 둔다) */
+.ml-scale, .ml-none { position: relative; }
+.ml-mark { position: absolute; top: -7px; width: 0; height: 0; margin-left: -6px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid var(--ink); pointer-events: none; }
+.ml-none .ml-mark { left: 50%; }
+.ml-list li.on { font-weight: 700; }
+.ml-list li.on .sw { box-shadow: 0 0 0 1.5px var(--float), 0 0 0 3px var(--ink); }
+.ml-here { position: absolute; left: 0; bottom: calc(100% + 2px); padding: 2px 8px; border-radius: 6px; background: var(--float); box-shadow: var(--shadow-float); color: var(--ink); font-size: var(--fs-small); line-height: 18px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+/* 칸 말풍선 (데스크톱, ui/CellTip · W01 ⑥) — 칸 옆 260px: 이름 15/22 굵게 + 값 13/19. 자리는 CellTip이 transform으로 */
+.cell-tip { position: absolute; left: 0; top: 0; z-index: 3; width: 260px; padding: 10px 12px; border-radius: 12px; background: var(--float); box-shadow: var(--shadow-float); color: var(--ink); pointer-events: none; word-break: keep-all; overflow-wrap: anywhere; }
+.ct-t { font-size: 15px; line-height: 22px; font-weight: 700; }
+.ct-s { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2); }
 .tab-body { display: flex; flex-direction: column; gap: 12px; }
 
 /* 후보 찾기 패널 (마스터플랜 W7.4) */
@@ -618,8 +632,8 @@ input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible { box-
 /* 후보 찾기 — 점 12px(흰 테), 고르거나 목록에서 손을 올린 후보만 번호 핀 36px(누르는 곳 44px) (화면 다시 잡기 S13) */
 .cand-no.cand-dot { width: 12px; height: 12px; border: 0; font-size: 0; color: transparent; background: var(--cand, var(--ink)); box-shadow: 0 0 0 2px var(--surface), 0 1px 3px rgba(0, 0, 0, 0.35); }
 .cand-no.cand-dot::after { inset: -10px; }
-.cand-no.cand-dot.on, .cand-no.cand-dot.hl { z-index: 3; width: 36px; height: 36px; font-size: var(--fs-body); color: var(--on-primary); background: var(--primary); outline: 0; box-shadow: 0 0 0 2px var(--on-primary), 0 2px 6px rgba(0, 0, 0, 0.35); }
-.cand-no.cand-dot.on::after, .cand-no.cand-dot.hl::after { inset: -4px; }
+.cand-no.cand-dot.on, .cand-no.cand-dot.hl, .cand-no.cand-dot.hv { z-index: 3; width: 36px; height: 36px; font-size: var(--fs-body); color: var(--on-primary); background: var(--primary); outline: 0; box-shadow: 0 0 0 2px var(--on-primary), 0 2px 6px rgba(0, 0, 0, 0.35); }
+.cand-no.cand-dot.on::after, .cand-no.cand-dot.hl::after, .cand-no.cand-dot.hv::after { inset: -4px; }
 .base-pt { position: relative; width: 24px; height: 24px; display: grid; place-items: center; pointer-events: none; }
 .bp-label { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: var(--float); color: var(--ink); font-size: var(--fs-small); font-weight: 700; line-height: 20px; box-shadow: var(--shadow-float); }
 .base-pt i { width: 14px; height: 14px; transform: rotate(45deg); border: 3px solid var(--ink); background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
@@ -839,22 +853,26 @@ label.kind-row { cursor: pointer; }
 /* 한국어 줄바꿈 — 낱말 가운데서 끊지 않는다(띄어쓰기에서만), 너무 긴 낱말은 어디서든 */
 .panel, .sheet, .tour, .show-note, .map-legend, .search-bar .hits, .search-hint { word-break: keep-all; overflow-wrap: anywhere; }
 
-/* 비교함 (마스터플랜 W7.4 '비교함' · 와이어프레임 D3) — 데스크톱은 패널을 넓히고, 폰은 표를 옆으로 민다 */
-@media (min-width: 640px) {
-  .panel.panel-box { width: var(--pw, 360px); }
-}
+/* 비교함 (마스터플랜 W7.4 '비교함' · 와이어프레임 D3) — 데스크톱은 패널을 표 폭(780px까지, App의 panelW)으로 넓힌 표, 폰은 항목마다 세로 목록 */
 .box { display: flex; flex-direction: column; gap: 10px; }
 .box .note { margin: 0; }
 .box-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
-.box-tab { width: 100%; min-width: calc(120px + var(--n, 2) * 112px); border-collapse: collapse; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
-.box-tab th, .box-tab td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.45; }
-.box-tab thead th { border-top: 0; padding-bottom: 6px; font-size: var(--fs-body); }
-.box-tab tbody th { width: 130px; min-width: 110px; font-weight: 500; color: var(--ink-2); font-size: var(--fs-small); }
+/* 데스크톱 표 (W03) — 머리 줄은 번호 · 이름 · 구를 한 줄로, 아래 먹 2px. 항목 이름 15 굵게 + 덧말 13(기록 · / 추정 · 로 시작), 값 17 굵게 */
+.box-tab { width: 100%; min-width: calc(212px + var(--n, 2) * 106px); table-layout: fixed; border-collapse: collapse; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.box-tab th, .box-tab td { padding: 12px 12px 12px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 23px; }
+.box-tab thead th { border-top: 0; border-bottom: 2px solid var(--ink); padding: 0 12px 10px 0; font-size: var(--fs-row); line-height: 28px; white-space: nowrap; }
+.box-tab thead th:first-child { width: 212px; font-size: var(--fs-small); color: var(--ink-2); }
+.box-tab tbody tr:first-child > * { border-top: 0; }
+.box-tab tbody th { font-weight: 700; color: var(--ink); font-size: var(--fs-body); }
+.box-tab .cell-sub { margin-top: 2px; font-weight: 400; line-height: 19px; }
 .box-tab td.none { color: var(--ink-3); }
-.box-tab td.box-cell .bc-v { font-weight: 700; }
+.box-tab td.box-cell .bc-v { font-size: var(--fs-row); line-height: var(--lh-row); font-weight: 700; }
 .box-tab td.box-cell.none .bc-v { font-weight: 500; }
+.box-tab td.box-span { color: var(--ink-2); }
 .box-tab tbody th, .box-tab thead th:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
-.box-h { display: inline-flex; flex-direction: column; vertical-align: top; }
+.box-h { vertical-align: middle; }
+.bh-gu { margin-left: 6px; font-size: var(--fs-small); font-weight: 400; color: var(--ink-3); }
+.box-tab thead .box-no { vertical-align: middle; }
 .box-no { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: 0 6px 0 0; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: var(--fs-body); font-weight: 700; vertical-align: top; }
 /* 가장 높음 · 낮음 — 먹 1.5px 테 알약 (무인 카드의 흐름 꼬리표와 같은 모양) */
 .mark-tag { display: inline-flex; align-items: center; height: 22px; margin-left: 8px; padding: 0 8px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); font-size: var(--fs-small); font-weight: 700; line-height: 1; vertical-align: 2px; white-space: nowrap; }

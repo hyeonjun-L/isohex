@@ -98,6 +98,21 @@ function BaseSearch({ f, h3, onBase }: { f: FindOut; h3: readonly string[]; onBa
 
 /** 시간 띠 말고 지도에 그리는 것들 — 흐린 칸 · 경계선 · 후보 번호 · 기준점. 지도 위 범례(ui/MapLegend)를 편 목록 끝에 붙는다.
  *  (예전에는 이 패널 맨 아래에 범례가 있었다 — 3,000px 아래라 보이지 않아 지도 위로 옮겼다, 2026-11-24) */
+/** 지도 말풍선(데스크톱, W02) — 후보 하나를 한 줄로: 걸리는 시간 · 순서에 따른 값(목록 둘째 줄과 같은 말) · 가까운 역.
+ *  '자동차 30분 · 매출 수준 3.5배 (추정) · 구파발역 150m' */
+export function candTipText(f: FindOut, i: number, sort: SortKey, by: Mode, pot: Industry | null, kind: Kind | null): string {
+  const q = f.query!, g = f.base!.grid
+  const parts = [`${MODE_NM[by]} ${timeText(q.times[i])}`]
+  if (sort === 'pot') {
+    const v = q.pot?.[i], nm = pot && kind && pot.nm !== kind.nm ? `${pot.nm} ` : ''
+    parts.push(v == null ? `${nm}매출 수준 추정 안 함` : `${nm}매출 수준 ${levelText(v / 10)} (추정)`)
+  } else if (sort === 'res') parts.push(`주민 ${rankText(resUp(g, i))}`)
+  else parts.push(`같은 업종 ${comma(q.cntw[i])}곳`)
+  const st = nearestStation(f.base!.places, g.x[i], g.y[i], 1000)
+  if (st) parts.push(`${st.name}역 ${distText(st.m)}`)
+  return parts.join(' · ')
+}
+
 export function FindKeys({ min, kind, fade }: { min: number; kind: boolean; fade: string }) {
   return (
     <>

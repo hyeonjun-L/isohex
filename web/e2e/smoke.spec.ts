@@ -7,6 +7,7 @@ import { CHECK_DEFAULT, type BeInd, type BeMeta, type CheckInputs, beFor, runChe
 import { type KindsData, kindIndex } from '../src/core/kinds'
 import { type UnmData, runUn, unDefaults, unSide } from '../src/core/unm'
 import { type FitRaw, decodeFit, fitRows } from '../src/core/fit'
+import { LEVEL_LABELS, levelClass, levelText, toPct } from '../src/core/level'
 
 // 자료를 시험 쪽에서 따로 읽어 화면 값과 견준다
 const ROOT = new URL('../public/data/', import.meta.url)
@@ -58,6 +59,38 @@ async function clickCell(page: Page, h3: string) {
   // 폰(터치) 설정에서는 눌러 보기로, 데스크톱은 마우스로
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(pt.x, pt.y)
   else await page.mouse.click(pt.x, pt.y)
+}
+
+/** 칸 가운데에 마우스를 올린다(데스크톱 말풍선) — 지도가 멈춘 뒤 옆에서 다가간다(움직이는 동안 올린 칸은 지도가 쉰다) */
+async function hoverAt(page: Page, x: number, y: number) {
+  await page.waitForFunction(() => window.__jeomji!.map.loaded() && !window.__jeomji!.map.isMoving())
+  await page.mouse.move(x - 24, y)
+  await page.mouse.move(x, y, { steps: 3 })
+}
+async function hoverCell(page: Page, h3: string) {
+  const [lat, lng] = cellToLatLng(h3)
+  await page.evaluate(([lng, lat]) => window.__jeomji!.map.jumpTo({ center: [lng, lat], zoom: 14 }), [lng, lat])
+  await page.waitForFunction(() => window.__jeomji!.map.loaded() && !window.__jeomji!.map.isMoving())
+  const pt = await page.evaluate(([lng, lat]) => {
+    const m = window.__jeomji!.map, r = m.getCanvas().getBoundingClientRect(), p = m.project([lng, lat])
+    return { x: r.left + p.x, y: r.top + p.y }
+  }, [lng, lat])
+  await hoverAt(page, pt.x, pt.y)
+}
+/** 범례 막대 위 ▼가 막대의 어디쯤(0~1)에 섰나 */
+async function markAt(page: Page) {
+  const m = (await page.getByTestId('legend-mark').boundingBox())!, bar = (await page.locator('.ml-bar').boundingBox())!
+  return (m.x + m.width / 2 - bar.x) / bar.width
+}
+/** 지도 위 번호 표시(후보 · 비교함) 중 다른 것에 가리지 않은 첫 표시 — 차례(1부터) · 칸 · 가운데 */
+async function freeMark(page: Page) {
+  return (await page.evaluate(() => {
+    for (const [n, e] of [...document.querySelectorAll<HTMLElement>('.cand-no')].entries()) {
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+      if (document.elementFromPoint(x, y) === e) return { n: n + 1, i: Number(e.dataset.i), x, y }
+    }
+    return null
+  }))!
 }
 
 test('첫 화면 — 질문 셋 · 지도와 칸 8,322개 · 업종 목록, 칸을 누르면 동네 보기로', async ({ page }) => {
@@ -324,11 +357,23 @@ test('범례는 지도 위에 — 데스크톱은 편 채 · 폰은 한 줄 막�
   await page.getByTestId('legend-toggle').click()
   await page.getByTestId('show-pot').click()
   // 자리 카드를 열어도 범례는 그대로 보인다 (예전에는 카드 아래로 밀려 화면 밖이었다)
-  await clickCell(page, latLngToCell(37.5556, 126.9048, 9)) // 망리단길
+  const mang = latLngToCell(37.5556, 126.9048, 9) // 망리단길
+  await clickCell(page, mang)
   await expect(page.getByTestId('oneline')).toBeVisible()
   await expect(lg).toBeVisible()
   await expect(page.getByTestId('legend-title')).toHaveText('카페 매출 수준(추정) — 서울 이 업종 평균 상권 대비')
   await clear()
+  // 범례의 '이 칸' — 고른 칸의 단계: 폰은 막대 위 ▼만, 데스크톱은 편 목록의 그 줄을 진하게 + 범례 위 꼬리표 (W01 ⑦)
+  const cafe = index.find((x) => x.nm === '카페')!
+  const step = levelClass(toPct(read<{ v: (number | null)[] }>(`ind/${cafe.k}.json`).v[cells.h3.indexOf(mang)]))
+  if (narrow) {
+    await expect(page.getByTestId('legend-mark')).toBeVisible()
+    expect(await markAt(page)).toBeCloseTo((step + 0.5) / 7, 1)
+    await expect(page.getByTestId('legend-here')).toHaveCount(0)
+  } else {
+    await expect(page.getByTestId('legend-list').locator('li.on')).toHaveText(LEVEL_LABELS[step])
+    await expect(page.getByTestId('legend-here')).toHaveText(`이 칸 — ${LEVEL_LABELS[step]}`)
+  }
   if (narrow) {
     // 폰 — 시트를 크게 펴면(지도가 48px만 남는다) 범례를 감추고, 지도 크게(살짝)로 바꾸면 다시 보인다
     await page.getByTestId('sheet-handle').click()
@@ -355,6 +400,82 @@ test('범례는 지도 위에 — 데스크톱은 편 채 · 폰은 한 줄 막�
   await expect(page.getByTestId('legend-title')).toHaveText('가게가 모인 정도 — 반경 300m 가게 수')
   await expect(lg).toBeVisible()
   await clear()
+})
+
+test('데스크톱 — 왼쪽에 붙은 패널 400px, 칸에 마우스를 올리면 테두리 · 말풍선 · 범례의 이 칸, 후보는 번호 핀, 비교함은 표 폭', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 640, '마우스를 올리는 말풍선은 데스크톱만 — 폰은 칸을 누르면 바로 자리 카드')
+  test.setTimeout(120_000)
+  const tip = page.getByRole('tooltip'), here = page.getByTestId('legend-here')
+  const cafe = index.find((x) => x.nm === '카페')!
+  const pot = read<{ v: (number | null)[] }>(`ind/${cafe.k}.json`).v
+  await page.goto('/?kind=I21201') // 카페 — 매출 수준
+  await mapReady(page)
+  // 패널은 왼쪽 위 모서리에 붙은 400px, 칩 줄과 범례는 그 오른쪽 12px (W01)
+  await expect(page.locator('aside.panel')).toHaveCSS('width', '400px')
+  expect(await page.locator('aside.panel').boundingBox()).toMatchObject({ x: 0, y: 0, width: 400 })
+  expect((await page.locator('.map-top').boundingBox())!.x).toBe(412)
+  expect((await page.getByTestId('legend').boundingBox())!.x).toBe(412)
+  // 매출 수준을 추정한 칸 하나(가게가 꽤 있는 곳) — 이름 · 값 한 마디 · 누르면 자리 카드
+  const i = cells.h3.findIndex((_, j) => pot[j] != null && pot[j]! >= 150 && pot[j]! < 350 && cells.n300[j] > 300)
+  const [dong, gu] = dongs[cells.dong[i]].split('|')
+  const step = levelClass(toPct(pot[i]))
+  await hoverCell(page, cells.h3[i])
+  await expect(tip).toHaveText(`${dong} · ${gu}카페 매출 수준 ${levelText(toPct(pot[i]))} (추정) · 누르면 자리 카드`)
+  await expect(tip.locator('.ct-t')).toHaveCSS('font-weight', '700')
+  await expect.poll(() => page.evaluate(() => window.__jeomji!.map.querySourceFeatures('hov').length)).toBeGreaterThan(0) // 테두리
+  await expect(here).toHaveText(`이 칸 — ${LEVEL_LABELS[step]}`)
+  await expect(page.getByTestId('legend-list').locator('li.on')).toHaveText(LEVEL_LABELS[step])
+  // 말풍선은 지도 안 · 패널 밖, 칸 옆
+  const tb = (await tip.boundingBox())!
+  expect(tb.x).toBeGreaterThanOrEqual(412)
+  expect(tb.width).toBe(260)
+  // 패널로 마우스를 옮기면 말풍선 · 테두리 · 이 칸이 사라진다(고른 칸이 없으니)
+  await page.mouse.move(200, 400, { steps: 3 })
+  await expect(tip).toHaveCount(0)
+  await expect(here).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => window.__jeomji!.map.querySourceFeatures('hov').length)).toBe(0)
+  // 누르면 자리 카드 — 고른 칸에는 말풍선을 띄우지 않고, 범례의 이 칸은 고른 칸을 가리킨다. 접은 막대에서는 ▼
+  await clickCell(page, cells.h3[i])
+  await expect(page.getByTestId('oneline')).toBeVisible()
+  await hoverAt(page, 900, 300)
+  await page.mouse.move(200, 400, { steps: 3 })
+  await expect(here).toHaveText(`이 칸 — ${LEVEL_LABELS[step]}`)
+  await hoverCell(page, cells.h3[i])
+  await expect(tip).toHaveCount(0)
+  await page.getByTestId('legend-toggle').click()
+  await expect(page.getByTestId('legend-mark')).toBeVisible()
+  expect(await markAt(page)).toBeCloseTo((step + 0.5) / 7, 1)
+  // 후보 찾기 — 번호 점에 올리면 번호 핀 + 말풍선(번호 · 동 · 시간 · 값 · 가까운 역)
+  await page.goto('/?mode=find&kind=I21201')
+  await mapReady(page)
+  await expect(page.getByTestId('cand-list')).toBeVisible({ timeout: 60_000 })
+  await page.waitForFunction(() => !window.__jeomji!.map.isMoving())
+  const c = await freeMark(page)
+  const [cd, cg] = dongs[cells.dong[c.i]].split('|')
+  await hoverAt(page, c.x, c.y)
+  await expect(tip.locator('.ct-t')).toHaveText(`${c.n} ${cd} · ${cg}`)
+  await expect(tip.locator('.ct-s')).toContainText('자동차 ')
+  await expect(tip.locator('.ct-s')).toContainText('매출 수준 ')
+  await expect(page.locator('.cand-no.hv')).toHaveAttribute('aria-label', `후보 ${c.n}`)
+  await expect(here).toContainText('이 칸 — ')
+  await page.mouse.move(200, 400, { steps: 3 })
+  await expect(page.locator('.cand-no.hv')).toHaveCount(0)
+  // 비교함 — 패널이 표 폭(셋이면 780px)으로 넓어지고, 곳마다 같은 생존은 표 아래 알림으로. 지도 번호에 올리면 번호 · 동
+  const three = [latLngToCell(37.5556, 126.9048, 9), latLngToCell(37.5553, 126.9235, 9), latLngToCell(37.5627, 126.9236, 9)]
+  await page.goto(`/?kind=I21201&mode=box&box=${three.join('_')}`)
+  await mapReady(page)
+  await expect(page.getByTestId('box-title')).toHaveText('비교함 — 카페 자리 3곳')
+  await expect(page.locator('aside.panel')).toHaveCSS('width', '780px')
+  await expect(page.locator('.box-tab tbody th').first()).toContainText('기록 · ')
+  await expect(page.getByTestId('box-pot').locator('th')).toHaveText('카페 매출 수준추정 · 서울 이 업종 평균 상권 대비')
+  await expect(page.locator('.box-tab').getByTestId('box-surv')).toHaveCount(0)
+  await expect(page.locator('.box .knote').getByTestId('box-surv')).toContainText('업종 값이라 모든 곳이 같아요')
+  await page.waitForFunction(() => !window.__jeomji!.map.isMoving())
+  const b = await freeMark(page)
+  const [bd, bg] = dongs[cells.dong[b.i]].split('|')
+  await hoverAt(page, b.x, b.y)
+  await expect(tip.locator('.ct-t')).toHaveText(`${b.n} ${bd} · ${bg}`)
+  await expect(tip.locator('.ct-s')).toContainText('· 누르면 자리 카드')
 })
 
 test('동네 보기 — 폰은 시트 살짝(지도 크게)에서 쉬고, 칸을 고르면 반, 카드를 닫으면 다시 살짝 · 범례 한 장', async ({ page }) => {

@@ -9,6 +9,7 @@ import { cleanKey } from '../core/address'
 import { loadBldgMeta, type BaseData } from '../core/data'
 import { PROTO_DEFAULT, type Proto, type View } from './proto'
 import { BASE_COLORS, MAP_COLORS, PILLAR_HEIGHT, hatchImage, type MapMode, type Theme } from './palette'
+import { canHover, setHover } from '../ui/hover'
 
 setWorkerUrl(workerUrl)
 
@@ -57,7 +58,7 @@ interface Props {
   bottom?: number | null
   /** 오른쪽 지도 단추의 '위에서 보기' — 3D ↔ 위에서 */
   onView?: (v: View) => void
-  /** 데스크톱 왼쪽 패널 너비(px) — 비교함은 넓다 */
+  /** 데스크톱 왼쪽 패널 너비(px) — 400, 비교함은 표 폭까지(780) */
   panelW?: number
   /** 지도 위쪽을 덮는 칩 줄 · 범례의 높이(px) — 고른 칸 · 맞춰 보는 범위가 그 아래에 오게 (App의 mapTop) */
   top?: number
@@ -92,15 +93,15 @@ function camera(view: View) {
   return narrow() ? { pitch: 35, bearing: -15 } : { pitch: 45, bearing: -15 }
 }
 
-/** 패널 · 찾기 칸 · 칩 줄에 가리지 않는 지도 영역 — 데스크톱은 왼쪽 패널(12 + 360 + 12), 폰은 위 찾기 칸 · 칩 줄과 아래 시트(지금 덮는 높이) 사이.
+/** 패널 · 찾기 칸 · 칩 줄에 가리지 않는 지도 영역 — 데스크톱은 왼쪽에 붙은 패널(400 + 12, 화면 다시 잡기 W01), 폰은 위 찾기 칸 · 칩 줄과 아래 시트(지금 덮는 높이) 사이.
  *  top = 지도 위쪽을 덮는 것의 높이(App의 mapTop — 화면마다 다르다). styles.css와 맞춘다 */
-function viewPadding(sheetPx: number | null, h: number, panelW = 360, top = 12): PaddingOptions {
+function viewPadding(sheetPx: number | null, h: number, panelW = 400, top = 12): PaddingOptions {
   if (narrow()) {
     const bottom = (sheetPx ?? Math.round(h * 0.5)) + 8
     // 시트를 크게 펴 남는 곳이 좁으면 위 여백을 줄인다 — 여백이 지도보다 커지지 않게
     return { top: Math.max(8, Math.min(top, h - bottom - 120)), right: 8, left: 8, bottom }
   }
-  return { top, right: 12, bottom: 12, left: panelW + 24 }
+  return { top, right: 12, bottom: 12, left: panelW + 12 }
 }
 
 /** 여백 바꾸기 — 움직임(맞춰 보기 · 3D ↔ 위에서 · 날아가기 · 끌기)이 도는 중이면 끝난 뒤에 한 번.
@@ -205,7 +206,7 @@ function focusCell(map: MLMap, h3: string, first: boolean) {
   if (!inside) map.easeTo({ center: [lng, lat], duration: reducedMotion() ? 0 : 600 })
 }
 
-export default function MapView({ data, classes, mode, hatch, theme, view, selected, onSelect, proto = PROTO_DEFAULT, goTo = null, fade = null, find = null, hl = null, picking = false, onPick, bottom = null, onView, panelW = 360, top = 12 }: Props) {
+export default function MapView({ data, classes, mode, hatch, theme, view, selected, onSelect, proto = PROTO_DEFAULT, goTo = null, fade = null, find = null, hl = null, picking = false, onPick, bottom = null, onView, panelW = 400, top = 12 }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MLMap | null>(null)
   const camRef = useRef<Cam | null>(null) // 테마가 바뀌어 지도를 다시 만들 때 보던 자리를 잇는다
@@ -320,6 +321,10 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
           'line-width': ['case', ['boolean', ['feature-state', 'sel'], false], 3, 0],
         },
       })
+      // 마우스를 올린 칸 테두리(데스크톱) — 먹 2px + 바깥 흰 테(화면 다시 잡기 W01 ⑥). 칸 하나만 든 따로 된 자료에 그린다(고른 칸 기둥과 같은 까닭)
+      map.addSource('hov', { type: 'geojson', data: EMPTY_FC })
+      map.addLayer({ id: 'cells-hov-halo', type: 'line', source: 'hov', layout: { 'line-join': 'round' }, paint: { 'line-color': theme === 'dark' ? '#1b1d21' : '#ffffff', 'line-width': 6 } })
+      map.addLayer({ id: 'cells-hov', type: 'line', source: 'hov', layout: { 'line-join': 'round' }, paint: { 'line-color': B.select, 'line-width': 2 } })
       // 3D 건물 — 줌 14부터(폰 15), 반투명, 고른 칸 테두리 아래 (W7.5). 기본은 바닥 칸 색으로 물들인다(11-02 정함 — PROTO_DEFAULT). 높이 h(m)는 pipeline/bldg_tiles.py가 넣었다
       void loadBldgMeta().then((m) => {
         if (!m || !alive) return
@@ -350,6 +355,33 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
       })
       map.on('mouseenter', 'cells-fill', () => { map.getCanvas().style.cursor = pickRef.current.picking ? 'crosshair' : 'pointer' })
       map.on('mouseleave', 'cells-fill', () => { map.getCanvas().style.cursor = pickRef.current.picking ? 'crosshair' : '' })
+      // 칸에 마우스를 올리면 — 테두리 · 말풍선(ui/CellTip) · 범례의 '이 칸'(ui/MapLegend). 데스크톱(마우스)만, 지도가 움직이는 동안은 쉰다
+      let hovI = -1
+      const clearHov = () => {
+        if (hovI < 0) return
+        hovI = -1
+        ;(map.getSource('hov') as GeoJSONSource | undefined)?.setData(EMPTY_FC)
+        for (const m of marks.current.cands) m.getElement().classList.remove('hv')
+        setHover(null)
+      }
+      map.on('mousemove', 'cells-fill', (e: MapLayerMouseEvent) => {
+        if (narrow() || !canHover() || map.isMoving()) return
+        const f = e.features?.[0]
+        if (!f) return
+        const i = Number(f.id)
+        if (i === hovI) return
+        hovI = i
+        const h = data.cells.h3[i]
+        ;(map.getSource('hov') as GeoJSONSource).setData(selFeature(data.cells.h3, i))
+        // 후보 찾기의 점은 손을 올리면 번호 핀으로 (목록에서 손을 올렸을 때와 같다)
+        for (const m of marks.current.cands) m.getElement().classList.toggle('hv', Number(m.getElement().dataset.i) === i)
+        const [lat, lng] = cellToLatLng(h)
+        const c = map.project([lng, lat]), v = map.project(cellToBoundary(h, true)[0] as [number, number])
+        setHover({ i, x: c.x, y: c.y, r: Math.hypot(v.x - c.x, v.y - c.y) })
+      })
+      map.on('mouseleave', 'cells-fill', clearHov)
+      map.on('mouseout', clearHov)
+      map.on('movestart', clearHov)
       map.once('idle', () => {
         // 폰에서는 출처 상자를 접어 둔다 (ⓘ를 누르면 펼쳐진다)
         if (narrow()) map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
@@ -361,6 +393,7 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
     return () => {
       alive = false
       prevSel.current = null
+      setHover(null)
       map.remove()
       mapRef.current = null
     }

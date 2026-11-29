@@ -5,7 +5,7 @@
 import { ENTRY_EDGES } from './entry'
 import { comma, josa } from './format'
 import type { KindDepth } from './kinds'
-import { LEVEL_LABELS, LEVEL_SHORT, STORE_BREAKS, STORE_LABELS, levelClass, storeClass, toPct } from './level'
+import { LEVEL_LABELS, LEVEL_SHORT, STORE_BREAKS, STORE_LABELS, levelClass, levelText, storeClass, toPct } from './level'
 import { quantile } from './site'
 
 export type Show = 'pot' | 'rent' | 'entry' | 'same' | 'unm' | 'store'
@@ -46,6 +46,8 @@ export interface Layer {
   /** 칸마다 색 번호 (−1 = 칠하지 않음) */
   classes: Int8Array
   legend: LegendSpec
+  /** 칸 하나의 값을 한 마디로 — 데스크톱 지도에서 칸에 마우스를 올리면 뜨는 말풍선(ui/CellTip, 화면 다시 잡기 W01 ⑥) */
+  cellText: (i: number) => string
 }
 
 /** 주소의 show 값 — 모르는 값이면 null */
@@ -100,6 +102,10 @@ export function potLayer(values: readonly (number | null)[], nm: string): Layer 
   return {
     show: 'pot',
     classes,
+    cellText: (i) => {
+      const p = toPct(values[i])
+      return p == null ? `${nm} 매출 수준 추정 안 함` : `${nm} 매출 수준 ${levelText(p)} (추정)`
+    },
     legend: {
       title: `${nm} 매출 수준(추정) — 서울 이 업종 평균 상권 대비`,
       sub: null,
@@ -115,6 +121,7 @@ export function storeLayer(n300: readonly number[]): Layer {
   return {
     show: 'store',
     classes: Int8Array.from(n300, storeClass),
+    cellText: (i) => `반경 300m 가게 ${comma(n300[i])}곳`,
     legend: { title: '가게가 모인 정도 — 반경 300m 가게 수', sub: null, items: STORE_LABELS.map((label, c) => ({ label, c })), none: null, ticks: unitTicks(STORE_BREAKS, '곳') },
   }
 }
@@ -164,31 +171,37 @@ export function countClass(v: number, breaks: readonly number[]): number {
   return c
 }
 
-function countLayer(show: 'same' | 'entry' | 'unm', vals: ArrayLike<number>, breaks: readonly number[], title: string, sub: string): Layer {
+/** text = 칸 값(곳 수) → 말풍선 한 마디 */
+function countLayer(show: 'same' | 'entry' | 'unm', vals: ArrayLike<number>, breaks: readonly number[], title: string, sub: string, text: (v: number) => string): Layer {
   const labels = countLabels(breaks), k = labels.length, n = SHOW_STEPS[show]
   const col = labels.map((_, j) => spread(j, k, n))
   const classes = new Int8Array(vals.length)
   for (let i = 0; i < vals.length; i++) classes[i] = col[countClass(vals[i], breaks)]
   // 눈금 — '없음' 다음 단계가 1곳부터라 1, 그 뒤는 경계 그대로
-  return { show, classes, legend: { title, sub, items: labels.map((label, j) => ({ label, c: col[j] })), none: null, ticks: unitTicks([1, ...breaks], '곳') } }
+  return {
+    show,
+    classes,
+    legend: { title, sub, items: labels.map((label, j) => ({ label, c: col[j] })), none: null, ticks: unitTicks([1, ...breaks], '곳') },
+    cellText: (i) => text(vals[i]),
+  }
 }
 
 /** 같은 업종 — 이 칸 + 둘레 6칸의 같은 업종 가게 수 (kinds.ts sameKind의 near).
  *  무인 유형이면 그 유형과 손님을 나누는 가게(un.label — 유형마다 정한 코드 · 이름 규칙) */
 export function sameLayer(near: ArrayLike<number>, nm: string, asOf: string, un: { label: string } | null = null): Layer {
-  if (un) return countLayer('same', near, sameBreaks(near), `같은 업종 — 이 칸과 둘레 6칸에서 ${josa(nm, '과', '와')} 손님을 나누는 가게 수`, `${un.label} · 상가정보 ${asOf}`)
-  return countLayer('same', near, sameBreaks(near), `같은 업종 — 이 칸과 둘레 6칸의 ${nm} 가게 수`, `상가정보 ${asOf} · 단계는 이 업종 칸들을 나눠 정했어요`)
+  if (un) return countLayer('same', near, sameBreaks(near), `같은 업종 — 이 칸과 둘레 6칸에서 ${josa(nm, '과', '와')} 손님을 나누는 가게 수`, `${un.label} · 상가정보 ${asOf}`, (v) => `손님을 나누는 가게 ${comma(v)}곳 (이 칸 + 둘레)`)
+  return countLayer('same', near, sameBreaks(near), `같은 업종 — 이 칸과 둘레 6칸의 ${nm} 가게 수`, `상가정보 ${asOf} · 단계는 이 업종 칸들을 나눠 정했어요`, (v) => `같은 업종 ${nm} ${comma(v)}곳 (이 칸 + 둘레)`)
 }
 
 /** 무인 가게 — 이 칸 + 둘레 6칸에 있는 그 유형의 무인 가게 (서울시 무인점포 명단 중 이름으로 상가정보에 붙인 곳, core/unm.ts) */
 export function unmLayer(near: ArrayLike<number>, nm: string, found: number, list: number, when: string): Layer {
-  return countLayer('unm', near, sameBreaks(near), `무인 가게 — 이 칸과 둘레 6칸의 ${nm}`, `서울시 무인점포 명단(${when}) ${comma(list)}곳 중 이름으로 찾은 ${comma(found)}곳만 — 빠진 곳이 있어요`)
+  return countLayer('unm', near, sameBreaks(near), `무인 가게 — 이 칸과 둘레 6칸의 ${nm}`, `서울시 무인점포 명단(${when}) ${comma(list)}곳 중 이름으로 찾은 ${comma(found)}곳만 — 빠진 곳이 있어요`, (v) => `무인 가게 ${comma(v)}곳 (이 칸 + 둘레)`)
 }
 
 /** 새 가게 — 이 칸 + 둘레 6칸에 새로 생긴 같은 업종 가게 (entry.ts entryWindow의 ow).
  *  단계는 entry.ts ENTRY_EDGES(1 · 2 · 4 · 7 · 13곳) 그대로 — 0곳은 '없음'으로 가장 옅게 (예전 뷰어는 칠하지 않았다) */
 export function entryLayer(ow: ArrayLike<number>, nm: string, period: string): Layer {
-  return countLayer('entry', ow, ENTRY_EDGES.slice(1), `새 가게 — 이 칸과 둘레 6칸에 새로 생긴 ${nm}`, `${periodText(period)}(6개월) · 상가정보 분기 자료를 이어 셈`)
+  return countLayer('entry', ow, ENTRY_EDGES.slice(1), `새 가게 — 이 칸과 둘레 6칸에 새로 생긴 ${nm}`, `${periodText(period)}(6개월) · 상가정보 분기 자료를 이어 셈`, (v) => `새로 생긴 ${nm} ${comma(v)}곳 (이 칸 + 둘레, ${periodText(period)})`)
 }
 
 // ── 1층 임대료 ──────────────────────────────────────────────────
@@ -211,11 +224,17 @@ export function rentClass(v: number | null | undefined): number {
 }
 
 /** 한국부동산원 조사 상권 72곳 — 상권 안 칸은 그 상권 값, 밖은 칠하지 않는다 (행정동 임대시세는 공개판에 없다, W7.8) */
-export function rentLayer(cell: readonly number[], rents: readonly { v: Record<string, number | null | undefined> }[]): Layer {
+export function rentLayer(cell: readonly number[], rents: readonly { n?: string; v: Record<string, number | null | undefined> }[]): Layer {
   const classes = Int8Array.from(cell, (r) => (r >= 0 ? rentClass(rents[r]?.v['대표1층']) : -1))
   return {
     show: 'rent',
     classes,
+    cellText: (i) => {
+      const r = cell[i], v = r >= 0 ? rents[r]?.v['대표1층'] : null
+      if (v == null) return '1층 임대료 — 조사 상권 밖'
+      const at = rents[r].n ? `, ${rents[r].n} 상권` : ''
+      return `1층 임대료 ${perPy(v).toFixed(1)}만 원 (3.3㎡당${at})`
+    },
     legend: {
       title: '1층 임대료 — 3.3㎡(1평)당 한 달',
       sub: `한국부동산원 조사 상권 ${rents.length}곳 · 2025년 평균 · 상권 안 칸은 같은 값`,
