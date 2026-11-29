@@ -478,6 +478,37 @@ test('데스크톱 — 왼쪽에 붙은 패널 400px, 칸에 마우스를 올리
   await expect(tip.locator('.ct-s')).toContainText('· 누르면 자리 카드')
 })
 
+test('지도 이름 층 — 멀리서는 구, 가까이서는 동 · 역(점과 함께), 고른 칸의 동은 크게 · 칸과 건물 위, 고른 칸 테두리 아래', async ({ page }) => {
+  // 화면 다시 잡기 11 — 브이월드 Hybrid 대신 우리 자료로 이름만(core/names). 글자는 기기 글꼴로 그려 내려받기가 없다
+  const names = (layer: string) =>
+    page.evaluate((layer) => window.__jeomji!.map.queryRenderedFeatures({ layers: [layer] }).map((f) => String(f.properties!.nm)), layer)
+  await page.goto('/?kind=I21201')
+  await mapReady(page)
+  await page.evaluate(() => window.__jeomji!.map.jumpTo({ center: [126.99, 37.56], zoom: 11 }))
+  await expect.poll(() => names('names-gu'), { timeout: 15_000 }).toContain('종로구')
+  expect(await names('names-dong')).toHaveLength(0) // 동 이름은 가까이서만
+  const attrib = page.locator('.maplibregl-ctrl-attrib')
+  await expect(attrib).not.toContainText('OpenStreetMap') // 역 이름(OpenStreetMap)이 없으면 그 출처도 없다
+  // 망원1동 칸을 고르면 — 역 이름(역 자료가 오면) · 그 동 이름은 크게(보통 동 이름에서는 빠짐)
+  await clickCell(page, latLngToCell(37.5556, 126.9048, 9))
+  await expect(page.getByTestId('oneline')).toBeVisible()
+  await expect.poll(() => names('names-st'), { timeout: 15_000 }).toContain('망원역')
+  await expect(attrib).toContainText('역 © OpenStreetMap contributors') // 역 이름 · 자리는 OpenStreetMap(ODbL)
+  await expect.poll(() => names('names-sel'), { timeout: 15_000 }).toEqual(['망원1동'])
+  expect(await names('names-dong')).not.toContain('망원1동')
+  expect(await names('names-gu')).toHaveLength(0)
+  // 겹 순서 — 칸 · 건물 → 이름 → 고른 칸 기둥 · 테두리 (시안 '겹 순서')
+  const order = await page.evaluate(() => window.__jeomji!.map.getStyle().layers.map((l) => l.id))
+  for (const id of ['names-dong', 'names-st', 'names-gu', 'names-sel']) {
+    expect(order.indexOf(id), id).toBeGreaterThan(order.indexOf('cells-fill'))
+    expect(order.indexOf(id), id).toBeLessThan(order.indexOf('cells-pillar'))
+  }
+  if (order.includes('bldg')) expect(order.indexOf('bldg')).toBeLessThan(order.indexOf('names-dong'))
+  // 카드를 닫으면 그 동도 보통 이름으로 돌아간다
+  await page.getByRole('button', { name: '고른 칸 지우기' }).click()
+  await expect.poll(() => names('names-sel')).toHaveLength(0)
+})
+
 test('동네 보기 — 폰은 시트 살짝(지도 크게)에서 쉬고, 칸을 고르면 반, 카드를 닫으면 다시 살짝 · 범례 한 장', async ({ page }) => {
   const narrow = page.viewportSize()!.width < 640
   const panel = page.locator('aside.panel')

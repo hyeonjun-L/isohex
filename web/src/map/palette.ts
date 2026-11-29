@@ -64,14 +64,38 @@ export const MAP_COLORS: Record<MapMode, Record<Theme, string[]>> = { ...SHOW_CO
 // 건물(bldg): 회색 반투명 — 칸 바닥 색이 비쳐 보이게 (W7.5 '투명도 0.3 안팎', P1 시안에서 다시 정한다)
 // 기둥(pillar): 고른 칸을 세운 반투명 기둥 — 강조색(W7.5 '기둥'), 높이는 둘레 건물 위로
 // 후보(cand): 번호 기둥 — 글자색(먹)으로, 시간 띠 위에서 갈리게 · iso: 정한 시간 경계선
-export const BASE_COLORS: Record<Theme, { bg: string; land: string; gu: string; seoul: string; none: string; select: string; hatch: RGBA; bldg: string; bldgOpacity: number; pillar: string; cand: string; iso: string }> = {
-  light: { bg: '#e9e8e4', land: '#f4f3ef', gu: '#8a8a86', seoul: '#55554f', none: '#c9c7c1', select: '#111111', hatch: [120, 118, 110, 175], bldg: '#8c8a83', bldgOpacity: 0.32, pillar: '#1b4f8f', cand: '#1d1d1b', iso: '#1d1d1b' },
-  dark: { bg: '#141416', land: '#1d1d20', gu: '#6a6a70', seoul: '#9a9aa2', none: '#38383c', select: '#ffffff', hatch: [138, 138, 146, 170], bldg: '#b4b4bd', bldgOpacity: 0.26, pillar: '#86bdf2', cand: '#ececea', iso: '#ececea' },
+/** name · name2 · name3 · halo — 지도 이름 층(화면 다시 잡기 11) 글자: 화면 글자 토큰 --ink · --ink-2 · --ink-3과 --halo 그대로 */
+export const BASE_COLORS: Record<Theme, { bg: string; land: string; gu: string; seoul: string; none: string; select: string; hatch: RGBA; bldg: string; bldgOpacity: number; pillar: string; cand: string; iso: string; name: string; name2: string; name3: string; halo: string }> = {
+  light: { bg: '#e9e8e4', land: '#f4f3ef', gu: '#8a8a86', seoul: '#55554f', none: '#c9c7c1', select: '#111111', hatch: [120, 118, 110, 175], bldg: '#8c8a83', bldgOpacity: 0.32, pillar: '#1b4f8f', cand: '#1d1d1b', iso: '#1d1d1b', name: '#111418', name2: '#454b53', name3: '#5f656d', halo: '#ffffff' },
+  dark: { bg: '#141416', land: '#1d1d20', gu: '#6a6a70', seoul: '#9a9aa2', none: '#38383c', select: '#ffffff', hatch: [138, 138, 146, 170], bldg: '#b4b4bd', bldgOpacity: 0.26, pillar: '#86bdf2', cand: '#ececea', iso: '#ececea', name: '#eef0f3', name2: '#c3c8cf', name3: '#9ca3ac', halo: '#111418' },
 }
 
 export const PILLAR_HEIGHT = 220 // m — 서울 도심 건물 대부분보다 높게
 
 export const rgbaCss = ([r, g, b, a]: RGBA) => `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(2)})`
+
+const hexRGB = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+
+/** 역 표시 — 가운데 7px(테두리 색으로 채움) + 둘레 2px 고리(글자 색), 화면 11×11 (W01 · S06의 역 점). 두 배로 그려 pixelRatio 2 */
+export function stationDotImage(fill: string, ring: string) {
+  const size = 24, c = size / 2, f = hexRGB(fill), r = hexRGB(ring)
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x + 0.5 - c, y + 0.5 - c)
+      // 가장자리 1px은 반쯤 덮어 매끈하게 — 안 7px(반지름 7) · 고리 2px(반지름 11)
+      const inner = Math.min(1, Math.max(0, 7.5 - d)), outer = Math.min(1, Math.max(0, 11.5 - d))
+      if (outer <= 0) continue
+      const col = inner >= 1 ? f : inner <= 0 ? r : [0, 1, 2].map((k) => Math.round(f[k] * inner + r[k] * (1 - inner)))
+      const o = (y * size + x) * 4
+      data[o] = col[0]
+      data[o + 1] = col[1]
+      data[o + 2] = col[2]
+      data[o + 3] = Math.round(outer * 255)
+    }
+  }
+  return { width: size, height: size, data }
+}
 
 /** 빗금 무늬 한 장 (16×16, 화면 8×8) — '/' 방향, 바탕은 비워 배경지도가 보인다 */
 export function hatchImage(c: RGBA) {

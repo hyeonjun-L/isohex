@@ -6,9 +6,11 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { cellToBoundary, cellToLatLng } from 'h3-js'
 import { cleanKey } from '../core/address'
-import { loadBldgMeta, type BaseData } from '../core/data'
+import { loadBldgMeta, loadJSON, type BaseData } from '../core/data'
+import { placeNames, stationNames } from '../core/names'
+import type { StationData } from '../core/places'
 import { PROTO_DEFAULT, type Proto, type View } from './proto'
-import { BASE_COLORS, MAP_COLORS, PILLAR_HEIGHT, hatchImage, type MapMode, type Theme } from './palette'
+import { BASE_COLORS, MAP_COLORS, PILLAR_HEIGHT, hatchImage, stationDotImage, type MapMode, type Theme } from './palette'
 import { canHover, setHover } from '../ui/hover'
 
 setWorkerUrl(workerUrl)
@@ -192,6 +194,52 @@ function buildStyle(theme: Theme, bg: Proto['bg']): StyleSpecification {
   return style
 }
 
+// 지도 이름 층 (화면 다시 잡기 11 · core/names) — 칸 · 건물 위, 고른 칸 기둥 · 테두리 아래.
+// 글자는 기기 글꼴로 그린다: 스타일에 glyphs 주소가 없으면 MapLibre가 브라우저로 글자를 그린다(내려받기 없음).
+// MapLibre는 맨 앞 이름의 낱말로 굵기를 정하므로 맨 앞에 'Bold' · 'Medium'(없는 글꼴 이름이라 브라우저는 건너뛴다)
+const NAME_FONT = (w: 'Bold' | 'Medium') => [w, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR']
+/** 이름 층 — 아래부터: 동 · 역 · 구 · 고른 칸의 동. 위에 놓인 층의 이름이 먼저 자리를 잡는다(겹치면 아래 층 이름이 빠진다) */
+const NAME_LAYERS = ['names-dong', 'names-st', 'names-gu', 'names-sel'] as const
+const isDong = (d: number, on: boolean): ExpressionSpecification => ['all', ['==', ['get', 'k'], 'dong'], [on ? '==' : '!=', ['get', 'd'], d]]
+
+/** 고른 칸의 동 이름은 크고 진하게(W01 · S06의 '망원1동') — 그 동은 보통 동 이름 층에서 뺀다 */
+function setNameSel(map: MLMap, d: number) {
+  if (!map.getLayer('names-sel')) return
+  map.setFilter('names-dong', isDong(d, false))
+  map.setFilter('names-sel', isDong(d, true))
+}
+
+function addNameLayers(map: MLMap, theme: Theme, selDong: number) {
+  const B = BASE_COLORS[theme]
+  const halo = { 'text-halo-color': B.halo, 'text-halo-width': 2, 'text-halo-blur': 0.5 }
+  map.addImage('st-dot', stationDotImage(B.halo, B.name), { pixelRatio: 2 })
+  map.addLayer({
+    id: 'names-dong', type: 'symbol', source: 'names', minzoom: 12.5, filter: isDong(selDong, false),
+    layout: { 'text-field': ['get', 'nm'], 'text-font': NAME_FONT('Medium'), 'text-size': 13, 'text-padding': 6, 'symbol-sort-key': ['get', 's'] },
+    paint: { 'text-color': B.name2, ...halo },
+  })
+  map.addLayer({
+    id: 'names-st', type: 'symbol', source: 'names-st', minzoom: 12.5,
+    layout: {
+      'icon-image': 'st-dot', 'text-field': ['get', 'nm'], 'text-font': NAME_FONT('Bold'), 'text-size': 13,
+      // 점(11px) 오른쪽 5px에 이름 — W01의 역 표시
+      'text-anchor': 'left', 'text-offset': [0.8, 0], 'text-padding': 4, 'symbol-sort-key': ['get', 's'],
+    },
+    paint: { 'text-color': B.name, ...halo },
+  })
+  // 구 이름 — 멀리서 본 지도(후보 찾기 · 처음 화면)에서만. 13px · 옅은 글자(S13 '종로구')
+  map.addLayer({
+    id: 'names-gu', type: 'symbol', source: 'names', minzoom: 9, maxzoom: 12.5, filter: ['==', ['get', 'k'], 'gu'],
+    layout: { 'text-field': ['get', 'nm'], 'text-font': NAME_FONT('Medium'), 'text-size': 13, 'text-padding': 4 },
+    paint: { 'text-color': B.name3, ...halo },
+  })
+  map.addLayer({
+    id: 'names-sel', type: 'symbol', source: 'names', minzoom: 12, filter: isDong(selDong, true),
+    layout: { 'text-field': ['get', 'nm'], 'text-font': NAME_FONT('Bold'), 'text-size': 15 },
+    paint: { 'text-color': B.name, ...halo },
+  })
+}
+
 /** 고른 칸이 패널 밖 보이는 곳에 있게 — 처음 연 공유 주소면 가까이 당겨서 */
 function focusCell(map: MLMap, h3: string, first: boolean) {
   const [lat, lng] = cellToLatLng(h3)
@@ -302,6 +350,16 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
         id: 'cand-pillar', type: 'fill-extrusion', source: 'cand',
         paint: { 'fill-extrusion-color': B.cand, 'fill-extrusion-height': PILLAR_HEIGHT * 0.6, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.42 },
       })
+      // 이름 층 — 구 · 동은 바로, 역은 역 자료(28KB, 찾기 목록 · 자리 카드와 같은 파일)가 오면 더한다.
+      // 역 이름 · 자리는 OpenStreetMap에서 왔다(ODbL) — 따로 된 자료에 출처를 달아 역 이름이 보일 때(줌 12.5부터) 출처 줄에 나온다
+      map.addSource('names', { type: 'geojson', data: placeNames(data.cells.h3, data.cells.dong, data.dongs) })
+      map.addSource('names-st', { type: 'geojson', data: EMPTY_FC, attribution: '역 © OpenStreetMap contributors' })
+      addNameLayers(map, theme, look.current.selected != null ? data.cells.dong[look.current.selected] : -1)
+      void loadJSON<StationData>(data.ver, 'places/stations.json')
+        .then((st) => {
+          if (alive) (map.getSource('names-st') as GeoJSONSource | undefined)?.setData(stationNames(st))
+        })
+        .catch(() => {})
       // 기둥 — 고른 칸을 세운다 (W7.5). 고른 칸 하나만 든 따로 된 자료에 그린다:
       // 모든 칸에 높이 0으로 두면 납작한 면이 서울 전체를 기둥 색(0.4)으로 덮어 칸 색이 틀어진다(11-03 동네 보기 칩 점검에서 찾음)
       map.addSource('sel', { type: 'geojson', data: selFeature(data.cells.h3, look.current.selected) })
@@ -344,7 +402,7 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
             'fill-extrusion-base': 0,
             'fill-extrusion-opacity': B.bldgOpacity,
           },
-        }, 'cells-pillar')
+        }, map.getLayer(NAME_LAYERS[0]) ? NAME_LAYERS[0] : 'cells-pillar') // 건물은 이름 층 아래(겹 순서: 칸 · 건물 → 이름)
         styleBldg(map, look.current.proto, look.current.classes, look.current.mode, theme)
       })
       map.on('click', 'cells-fill', (e: MapLayerMouseEvent) => {
@@ -514,6 +572,7 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
       if (!map.getSource('cells')) return
       if (prevSel.current != null) map.setFeatureState({ source: 'cells', id: prevSel.current }, { sel: false })
       ;(map.getSource('sel') as GeoJSONSource | undefined)?.setData(selFeature(data.cells.h3, selected))
+      setNameSel(map, selected != null ? data.cells.dong[selected] : -1)
       if (selected != null) {
         map.setFeatureState({ source: 'cells', id: selected }, { sel: true })
         if (selected !== prevSel.current) focusCell(map, data.cells.h3[selected], firstSel.current)
