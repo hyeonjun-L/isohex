@@ -19,7 +19,7 @@ concurrency:
 jobs:
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40 # 시험이 느린 주에 다시 도는 시험까지 넉넉히 (12-03 — 20분에 걸려 배포가 멈췄다)
     defaults:
       run:
         working-directory: web

@@ -7,7 +7,8 @@ const executablePath = process.env.PW_CHROMIUM || undefined
 
 export default defineConfig({
   testDir: './e2e',
-  timeout: 60_000,
+  // CI 실행기는 주마다 빠르기가 다르다 — 12-03에는 지난주보다 24% 느려 60초 · 120초 한도에 걸린 시험 셋으로 배포가 멈췄다(다시 돌려 통과)
+  timeout: process.env.CI ? 120_000 : 60_000,
   expect: { timeout: 20_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

@@ -17,6 +17,9 @@ const cells = read<{ h3: string[]; dong: number[]; n300: number[] }>('cells.json
 const dongs = read<string[]>('dongs.json')
 const index = read<{ k: string; nm: string; paint: boolean; rho: number; hit?: [number, number]; note?: string }[]>('ind/index.json')
 
+// 지도를 여러 번 여는 긴 시험의 한도 — CI는 두 배 (playwright.config.ts의 timeout과 같은 까닭)
+const LONG = process.env.CI ? 240_000 : 120_000
+
 // 배경지도(브이월드)는 해외 CI에서 열리지 않는다 — 기다리지 않게 미리 끊는다
 test.beforeEach(async ({ page }) => {
   await page.route('https://api.vworld.kr/**', (r) => r.abort())
@@ -149,7 +152,7 @@ test('첫 화면 찾기 — 업종 이름이면 그 업종 지도, 동 이름이
 })
 
 test('예시로 보기 — 시청역 · 자동차 30분 · 카페 → 1번 후보 카드 → 끝', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(LONG)
   await page.goto('/')
   await mapReady(page)
   await page.getByTestId('example').click()
@@ -315,7 +318,7 @@ test('동네 보기 지표 칩 — 업종을 고르면 넷, 바꾸면 범례 · 
 })
 
 test('범례는 지도 위에 — 데스크톱은 편 채 · 폰은 한 줄 막대, 자리 카드를 열어도 보이고, 후보 찾기는 시간 띠', async ({ page }) => {
-  test.setTimeout(120_000) // 지도를 세 번 연다 — CI에서는 60초 가까이 걸린다(11-28 한 번 넘음)
+  test.setTimeout(LONG) // 지도를 세 번 연다 — CI에서는 60초 가까이 걸린다(11-28 한 번 넘음)
   const narrow = page.viewportSize()!.width < 640
   const lg = page.getByTestId('legend')
   const panel = page.locator('aside.panel')
@@ -404,7 +407,7 @@ test('범례는 지도 위에 — 데스크톱은 편 채 · 폰은 한 줄 막�
 
 test('데스크톱 — 왼쪽에 붙은 패널 400px, 칸에 마우스를 올리면 테두리 · 말풍선 · 범례의 이 칸, 후보는 번호 핀, 비교함은 표 폭', async ({ page }) => {
   test.skip(page.viewportSize()!.width < 640, '마우스를 올리는 말풍선은 데스크톱만 — 폰은 칸을 누르면 바로 자리 카드')
-  test.setTimeout(120_000)
+  test.setTimeout(LONG)
   const tip = page.getByRole('tooltip'), here = page.getByTestId('legend-here')
   const cafe = index.find((x) => x.nm === '카페')!
   const pot = read<{ v: (number | null)[] }>(`ind/${cafe.k}.json`).v
@@ -544,7 +547,7 @@ test('동네 보기 — 폰은 시트 살짝(지도 크게)에서 쉬고, 칸을
 })
 
 test('후보 찾기 — 시청역 예시에서 차 30분 카페: 깔때기 · 20곳 · 경계선 · 번호, 바꾸면 주소에 남는다', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(LONG)
   await page.goto('/?kind=I21201&mode=find')
   await mapReady(page)
   const list = page.getByTestId('cand-list').locator('li')
@@ -606,7 +609,7 @@ test('후보 찾기 — 시청역 예시에서 차 30분 카페: 깔때기 · 20
 })
 
 test('후보 찾기 — 동 이름으로 기준점, 지도에서 찍기, 카드의 \'여기서 후보 찾기\'', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(LONG)
   await page.goto('/?kind=I21201&mode=find')
   await mapReady(page)
   await expect(page.getByTestId('cand-list').locator('li')).toHaveCount(20, { timeout: 60_000 })
@@ -1004,7 +1007,7 @@ test('업종 견주기 — 동네 보기 \'다른 업종과 견주기\', 머리�
 
 // 비교함 (마스터플랜 W7.4 '비교함' · 와이어프레임 D3) — 자리 카드에서 담고, 탭에서 같은 줄로 견준다
 test('비교함 — 카드에서 담고 빼기, 탭에서 줄마다 가장 높은·낮은 값, 위에서 보기 + 번호, 새로고침해도 그대로', async ({ page, isMobile }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(LONG)
   const cafe = read<{ v: (number | null)[] }>(`ind/${index.find((d) => d.nm === '카페')!.k}.json`).v
   // 카페를 칠하는 칸 셋 — 반경 300m 가게가 많은 순으로, 서로 떨어진 구에서
   const pick: number[] = []
@@ -1220,7 +1223,7 @@ test('무인 유형 — 자리 카드는 무인 가게 · 같은 업종, 손익 
 })
 
 test('무인 유형 — 후보 찾기는 명단 기준 비슷한 자리, 비교함 줄, 업종 견주기의 \'카페에는 무인 카페도\', 섞인 주소는 버린다', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(LONG)
   await page.goto('/?kind=UN-cafe&mode=find')
   await mapReady(page)
   await expect(page.getByTestId('funnel')).toContainText('그중 무인 카페 자리와 비슷한 칸', { timeout: 60_000 })
