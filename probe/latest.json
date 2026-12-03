@@ -1,6 +1,6 @@
 {
- "checked_utc": "2026-12-03T04:48:43Z",
- "checked_kst": "2026-12-03 13:48 KST",
+ "checked_utc": "2026-12-03T04:50:18Z",
+ "checked_kst": "2026-12-03 13:50 KST",
  "where": "GitHub Actions (Linux/X64)",
  "results": [
   {
@@ -16,7 +16,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 761,
+   "ms": 507,
    "state": "ok",
    "version": {
     "name": "소상공인시장진흥공단_상가(상권)정보",
@@ -38,7 +38,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 630,
+   "ms": 463,
    "state": "ok",
    "version": {
     "name": "국가데이터처_SGIS 격자 통계 및 경계",
@@ -60,7 +60,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 607,
+   "ms": 482,
    "state": "ok",
    "version": {
     "name": "국토교통부_일별GIS건물통합정보",
@@ -82,7 +82,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 502,
+   "ms": 637,
    "state": "ok",
    "version": {
     "name": "국토교통부_GIS건물통합정보",
@@ -104,7 +104,7 @@
     "content-length": "292",
     "content-type": "application/xml"
    },
-   "ms": 544,
+   "ms": 558,
    "state": "answer",
    "version": {}
   },
@@ -120,7 +120,7 @@
    "headers": {
     "content-type": "text/html;charset=UTF-8"
    },
-   "ms": 1235,
+   "ms": 1145,
    "state": "ok",
    "version": {}
   },
@@ -134,13 +134,13 @@
    "status": 200,
    "final_url": "https://datafile.seoul.go.kr/",
    "headers": {
-    "last-modified": "Thu, 26 Mar 2026 04:46:45 GMT",
-    "etag": "\"7aa-64de61254ddd8\"",
+    "last-modified": "Thu, 26 Mar 2026 05:32:33 GMT",
+    "etag": "\"7aa-64de6b62061b8\"",
     "content-length": "1962",
     "content-type": "text/html",
     "server": "Apache"
    },
-   "ms": 548,
+   "ms": 553,
    "state": "ok",
    "version": {}
   },
@@ -157,7 +157,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 680,
+   "ms": 671,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -181,7 +181,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 2458,
+   "ms": 2679,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -205,7 +205,7 @@
     "content-length": "236",
     "content-type": "text/html; charset=utf-8"
    },
-   "ms": 694,
+   "ms": 699,
    "state": "ok",
    "version": {}
   },
@@ -219,7 +219,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 26023,
+   "ms": 25978,
    "state": "down",
    "version": {}
   },
@@ -237,7 +237,7 @@
     "content-length": "409",
     "content-type": "text/html; charset=UTF-8"
    },
-   "ms": 1509,
+   "ms": 1542,
    "state": "ok",
    "version": {}
   },
@@ -255,7 +255,7 @@
     "content-length": "409",
     "content-type": "text/html; charset=UTF-8"
    },
-   "ms": 561,
+   "ms": 695,
    "state": "ok",
    "version": {}
   },
@@ -266,14 +266,11 @@
    "kind": "page",
    "url": "https://api.vworld.kr/",
    "method": "GET",
-   "status": 502,
-   "final_url": "https://api.vworld.kr/",
-   "headers": {
-    "content-length": "15",
-    "content-type": "text/plain"
-   },
-   "ms": 712,
-   "state": "error5xx",
+   "status": null,
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "tls_error": false,
+   "ms": 835,
+   "state": "down",
    "version": {}
   },
   {
@@ -289,7 +286,7 @@
     "content-length": "15",
     "content-type": "text/plain"
    },
-   "ms": 898,
+   "ms": 532,
    "state": "error5xx",
    "version": {}
   },
@@ -309,13 +306,13 @@
     "content-type": "application/octet-stream",
     "server": "Apache"
    },
-   "ms": 1896,
+   "ms": 2075,
    "state": "ok",
    "version": {
     "last-modified": "Wed, 02 Dec 2026 01:00:35 GMT",
     "content-length": "293269819"
    },
-   "changed": true
+   "changed": false
   },
   {
    "id": "ftc-franchise",
@@ -331,7 +328,7 @@
     "content-type": "text/html;charset=utf-8",
     "server": "Apache"
    },
-   "ms": 577,
+   "ms": 571,
    "state": "ok",
    "version": {}
   }
