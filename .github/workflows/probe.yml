@@ -1,18 +1,25 @@
 # 자료 사이트가 GitHub Actions(해외 서버)에서 열리는지, 새 판이 나왔는지 매주 잰다 (pipeline/probe.py).
 # 결과는 'probe' 가지(branch)에 쌓는다 — main은 건드리지 않아서 내 컴퓨터에서 올릴 때 부딪히지 않는다.
+# 사이트가 쓰는 판보다 새 자료가 나왔으면 GitHub 이슈를 연다 (pipeline/probe_notice.py — 이현준님께 메일).
 name: probe
 
 on:
   workflow_dispatch:
+    inputs:
+      test_notice:
+        description: '알림 시험 이슈를 하나 연다 (메일이 오는지 볼 때)'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 21 * * 0' # 매주 월요일 06:17 (한국 시간)
   push:
     branches: [main]
-    paths: ['pipeline/probe.py', '.github/workflows/probe.yml']
+    paths: ['pipeline/probe.py', 'pipeline/probe_notice.py', 'pipeline/test_probe_notice.py', '.github/workflows/probe.yml']
 
 permissions:
   contents: write # probe 가지에 결과를 올린다
   actions: write # 60일 동안 저장소 활동이 없으면 꺼지는 매주 일정을 다시 켜 둔다
+  issues: write # 새 자료가 나오면 이슈를 연다
 
 concurrency:
   group: probe
@@ -39,9 +46,23 @@ jobs:
           fi
 
       - name: 재기
+        id: measure
         run: python3 pipeline/probe.py --prev-dir "$RUNNER_TEMP/prev" --out "$RUNNER_TEMP/probe-out"
 
+      - name: 새 판 알림 규칙 시험
+        run: python3 pipeline/test_probe_notice.py
+
+      - name: 새 판 알림 — 사이트가 쓰는 판과 견주어 새 자료면 이슈를 연다
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 pipeline/probe_notice.py --probe "$RUNNER_TEMP/probe-out/latest.json"
+          --prev "$RUNNER_TEMP/prev/latest.json" --site web/public/data --open-issues
+          ${{ inputs.test_notice && '--test-notice' || '' }}
+
+      # 알림이 실패해도 잰 결과는 올리고 일정은 살려 둔다 (작업은 실패로 끝나 메일이 간다)
       - name: probe 가지에 올리기
+        if: ${{ !cancelled() && steps.measure.outcome == 'success' }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
@@ -59,6 +80,7 @@ jobs:
           git push origin probe
 
       - name: 매주 일정 살려 두기
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/probe.yml/enable"
