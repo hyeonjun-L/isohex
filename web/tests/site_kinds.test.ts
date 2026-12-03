@@ -33,8 +33,8 @@ describe('자리 성격', () => {
     expect(quantile([1, 2, 3, 4], 0.5)).toBe(2.5)
     expect(quantile([0, 10], 0.25)).toBe(2.5)
     expect(quantile([7], 0.9)).toBe(7)
-    expect(cuts.n50).toBe(109)
-    expect(cuts.n90).toBeCloseTo(693.9, 6) // 파이썬 numpy로 낸 값 693.9000000000005
+    expect(cuts.n50).toBe(110)
+    expect(cuts.n90).toBeCloseTo(689, 6) // 파이썬 numpy로 낸 값 689.0 (상가정보 2026Q3 — 2026Q2 판은 693.9000000000005)
     expect(cuts.t25).toBe(909)
     expect(cuts.t60).toBeCloseTo(1148, 0)
   })
@@ -82,7 +82,7 @@ describe('업종 247', () => {
   const ix = kindIndex(kinds, ind, entry)
   it('목록 — 247개, 가게 수 합, 대분류 9', () => {
     expect(kinds.kinds.length).toBe(247)
-    expect(kinds.meta.poi).toBe('2026Q2')
+    expect(kinds.meta.poi).toBe('2026Q3')
     expect(ix.groups.size).toBe(9)
     expect(kinds.kinds.filter((k) => k.s12 === null).every((k) => k.grade === 'X')).toBe(true)
     expect(ix.s12Sorted.length).toBe(241)

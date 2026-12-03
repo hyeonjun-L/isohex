@@ -78,9 +78,9 @@ describe('비교함 줄', () => {
     expect(r('pot').cells!.map((c) => c.mark)).toEqual(marks(pct, '가장 높음', '가장 낮음'))
     // 가게당 월매출 — 값이 있는 곳이 둘이면 높은 쪽만
     expect(r('sales').cells!.map((c) => [c.v, c.mark ?? ''])).toEqual([['1,200만 원', '가장 높음'], ['—', ''], ['800만 원', '']])
-    // 반경 300m 가게 — 가로수길(1,604곳)이 가장 많고 망원(542곳)이 가장 적다
+    // 반경 300m 가게 — 가로수길(1,603곳)이 가장 많고 망원(548곳)이 가장 적다 (상가정보 2026Q3)
     expect(r('n300').cells!.map((c) => c.mark)).toEqual([undefined, '가장 많음', '가장 적음'])
-    expect(r('n300').cells![1].v).toBe('1,604곳')
+    expect(r('n300').cells![1].v).toBe('1,603곳')
     expect(r('place').cells![0].v).toBe('번화가')
     expect(r('station').cells![0].v).toBe('시청역')
     expect(r('surv').span).toBe('84% — 업종 값이라 모든 곳이 같아요')

@@ -270,7 +270,8 @@ describe('후보 찾기 — 옛 뷰어와 같은 결과', () => {
 describe('후보 찾기 — 진짜 옛 결과 (2026-11-01, 판 v2-20261025 · p24 다시 낸 범위)', () => {
   it('시청 · 자동차 평일 낮 30분 · 빨래방 · 주민 순', () => {
     const r = C.findCandidates(grid, { times: TIMES.get('car|6570|day')!, min: 30, site: cd.types.find((t) => t.t === '빨래방')!.band, comp: -1, cntw: TC['빨래방'].cntw, sort: 'res' })
-    expect(r.stat).toEqual({ reach: 3378, prof: 1157, comp: 1157, picked: 20, potNA: 0 })
+    // 자리 범위를 지난 칸 1,157 → 1,163: 상가정보 2026Q3로 p24 빨래방 범위가 조금 넓어졌다 (2026-12-03 다시 냄 — 위 '옛 뷰어와 같은 결과'가 같은 질의를 옛 코드로 견준다)
+    expect(r.stat).toEqual({ reach: 3378, prof: 1163, comp: 1163, picked: 20, potNA: 0 })
     expect(r.list.slice(0, 5)).toEqual([2263, 6892, 6716, 6869, 2036]) // 행당2동 · 신대방2동 · 신길6동 · 은천동 · 답십리2동
   })
   it('시청 · 대중교통 출근 30분 · 카페 · 주민 순', () => {

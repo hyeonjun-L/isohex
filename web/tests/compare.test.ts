@@ -20,13 +20,13 @@ const side = (c: string): Side => makeSide(ix.byCode.get(c)!, ix.depth(c).pot, i
 const meta = { poi: kd.meta.poi, period: entry.meta.period }
 
 describe('차이 셋', () => {
-  it('카페 vs 빵/도넛 — 와이어프레임과 같은 세 문장 (가게 수는 2026년 2분기)', () => {
+  it('카페 vs 빵/도넛 — 와이어프레임과 같은 세 문장 (가게 수는 2026년 3분기)', () => {
     const [s, c, v] = diffThree(side('I21201'), side('I21001'))
     expect(s.head).toBe('가게당 매출은 빵/도넛이 1.4배')
     expect(s.text).toBe('월 1,303만 원 vs 909만 원') // 머리에 나온 업종부터
     expect(s.sub).toBe('한 번에 1.1만 원 vs 8천 원을 써요')
     expect(c.head).toBe('경쟁 가게는 카페가 3.7배')
-    expect(c.text).toBe('서울 22,718곳 vs 6,113곳')
+    expect(c.text).toBe('서울 21,979곳 vs 5,982곳') // 상가정보 2026Q3 원자료에서 센 값과 같다
     expect(v.head).toBe('버티는 힘은 비슷해요') // 84% (82~86%) vs 84% (81~87%) — 구간이 겹친다
     expect(v.text).toBe('새 가게 1년 생존 84% vs 84%')
     expect(v.sub).toBe('둘 다 자리별 매출 수준 지도가 있어요') // 모형 v3부터 빵/도넛도 칠한다 (W7.16)
@@ -69,10 +69,10 @@ describe('자세히 표', () => {
   it('카페 vs 빵/도넛 — 열 줄', () => {
     const rows = compareRows(side('I21201'), side('I21001'), meta)
     const by = Object.fromEntries(rows.map((r) => [r.key, [r.a.v, r.b.v]]))
-    expect(rows.find((r) => r.key === 'n')!.hint).toBe('상가정보 2026년 2분기')
+    expect(rows.find((r) => r.key === 'n')!.hint).toBe('상가정보 2026년 3분기')
     expect(rows.find((r) => r.key === 'fresh')!.hint).toBe('2025년 상반기')
     expect(by).toEqual({
-      n: ['22,718곳', '6,113곳'],
+      n: ['21,979곳', '5,982곳'],
       fresh: ['1,340곳', expect.stringMatching(/^[\d,]+곳$/)],
       med: ['909만 원', '1,303만 원'],
       mid: ['416만~1,580만', '603만~2,122만'],
