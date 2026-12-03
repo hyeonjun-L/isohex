@@ -1,6 +1,6 @@
 {
- "checked_utc": "2026-11-29T21:19:07Z",
- "checked_kst": "2026-11-30 06:19 KST",
+ "checked_utc": "2026-12-03T04:48:43Z",
+ "checked_kst": "2026-12-03 13:48 KST",
  "where": "GitHub Actions (Linux/X64)",
  "results": [
   {
@@ -16,7 +16,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 809,
+   "ms": 761,
    "state": "ok",
    "version": {
     "name": "소상공인시장진흥공단_상가(상권)정보",
@@ -38,7 +38,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 809,
+   "ms": 630,
    "state": "ok",
    "version": {
     "name": "국가데이터처_SGIS 격자 통계 및 경계",
@@ -60,7 +60,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 686,
+   "ms": 607,
    "state": "ok",
    "version": {
     "name": "국토교통부_일별GIS건물통합정보",
@@ -82,7 +82,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 440,
+   "ms": 502,
    "state": "ok",
    "version": {
     "name": "국토교통부_GIS건물통합정보",
@@ -104,7 +104,7 @@
     "content-length": "292",
     "content-type": "application/xml"
    },
-   "ms": 534,
+   "ms": 544,
    "state": "answer",
    "version": {}
   },
@@ -120,7 +120,7 @@
    "headers": {
     "content-type": "text/html;charset=UTF-8"
    },
-   "ms": 1468,
+   "ms": 1235,
    "state": "ok",
    "version": {}
   },
@@ -134,13 +134,13 @@
    "status": 200,
    "final_url": "https://datafile.seoul.go.kr/",
    "headers": {
-    "last-modified": "Thu, 26 Mar 2026 05:32:33 GMT",
-    "etag": "\"7aa-64de6b62061b8\"",
+    "last-modified": "Thu, 26 Mar 2026 04:46:45 GMT",
+    "etag": "\"7aa-64de61254ddd8\"",
     "content-length": "1962",
     "content-type": "text/html",
     "server": "Apache"
    },
-   "ms": 1160,
+   "ms": 548,
    "state": "ok",
    "version": {}
   },
@@ -157,7 +157,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 1305,
+   "ms": 680,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -181,7 +181,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 2511,
+   "ms": 2458,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -205,7 +205,7 @@
     "content-length": "236",
     "content-type": "text/html; charset=utf-8"
    },
-   "ms": 652,
+   "ms": 694,
    "state": "ok",
    "version": {}
   },
@@ -219,7 +219,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25956,
+   "ms": 26023,
    "state": "down",
    "version": {}
   },
@@ -237,7 +237,7 @@
     "content-length": "409",
     "content-type": "text/html; charset=UTF-8"
    },
-   "ms": 1432,
+   "ms": 1509,
    "state": "ok",
    "version": {}
   },
@@ -255,7 +255,7 @@
     "content-length": "409",
     "content-type": "text/html; charset=UTF-8"
    },
-   "ms": 635,
+   "ms": 561,
    "state": "ok",
    "version": {}
   },
@@ -272,7 +272,7 @@
     "content-length": "15",
     "content-type": "text/plain"
    },
-   "ms": 695,
+   "ms": 712,
    "state": "error5xx",
    "version": {}
   },
@@ -283,11 +283,14 @@
    "kind": "page",
    "url": "https://www.vworld.kr/",
    "method": "GET",
-   "status": null,
-   "error": "RemoteDisconnected: Remote end closed connection without response",
-   "tls_error": false,
-   "ms": 630,
-   "state": "down",
+   "status": 502,
+   "final_url": "https://www.vworld.kr/",
+   "headers": {
+    "content-length": "15",
+    "content-type": "text/plain"
+   },
+   "ms": 898,
+   "state": "error5xx",
    "version": {}
   },
   {
@@ -298,19 +301,19 @@
    "url": "https://download.geofabrik.de/asia/south-korea-latest.osm.pbf",
    "method": "HEAD",
    "status": 200,
-   "final_url": "https://download.geofabrik.de/asia/south-korea/south-korea-261128.osm.pbf",
+   "final_url": "https://download.geofabrik.de/asia/south-korea/south-korea-261201.osm.pbf",
    "headers": {
-    "last-modified": "Sun, 29 Nov 2026 07:21:17 GMT",
-    "etag": "\"11782f58-66165239dcef5\"",
-    "content-length": "293089112",
+    "last-modified": "Wed, 02 Dec 2026 01:00:35 GMT",
+    "etag": "\"117af13b-6619c2bae86ba\"",
+    "content-length": "293269819",
     "content-type": "application/octet-stream",
     "server": "Apache"
    },
-   "ms": 1919,
+   "ms": 1896,
    "state": "ok",
    "version": {
-    "last-modified": "Sun, 29 Nov 2026 07:21:17 GMT",
-    "content-length": "293089112"
+    "last-modified": "Wed, 02 Dec 2026 01:00:35 GMT",
+    "content-length": "293269819"
    },
    "changed": true
   },
@@ -328,7 +331,7 @@
     "content-type": "text/html;charset=utf-8",
     "server": "Apache"
    },
-   "ms": 599,
+   "ms": 577,
    "state": "ok",
    "version": {}
   }
