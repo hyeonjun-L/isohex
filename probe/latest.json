@@ -1,6 +1,6 @@
 {
- "checked_utc": "2026-12-03T04:50:18Z",
- "checked_kst": "2026-12-03 13:50 KST",
+ "checked_utc": "2026-12-06T21:19:03Z",
+ "checked_kst": "2026-12-07 06:19 KST",
  "where": "GitHub Actions (Linux/X64)",
  "results": [
   {
@@ -16,7 +16,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 507,
+   "ms": 587,
    "state": "ok",
    "version": {
     "name": "소상공인시장진흥공단_상가(상권)정보",
@@ -38,7 +38,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 463,
+   "ms": 567,
    "state": "ok",
    "version": {
     "name": "국가데이터처_SGIS 격자 통계 및 경계",
@@ -60,7 +60,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 482,
+   "ms": 704,
    "state": "ok",
    "version": {
     "name": "국토교통부_일별GIS건물통합정보",
@@ -82,7 +82,7 @@
     "content-type": "text/html;charset=UTF-8",
     "server": "Apache"
    },
-   "ms": 637,
+   "ms": 676,
    "state": "ok",
    "version": {
     "name": "국토교통부_GIS건물통합정보",
@@ -104,7 +104,7 @@
     "content-length": "292",
     "content-type": "application/xml"
    },
-   "ms": 558,
+   "ms": 624,
    "state": "answer",
    "version": {}
   },
@@ -120,7 +120,7 @@
    "headers": {
     "content-type": "text/html;charset=UTF-8"
    },
-   "ms": 1145,
+   "ms": 1048,
    "state": "ok",
    "version": {}
   },
@@ -140,7 +140,7 @@
     "content-type": "text/html",
     "server": "Apache"
    },
-   "ms": 553,
+   "ms": 512,
    "state": "ok",
    "version": {}
   },
@@ -157,7 +157,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 671,
+   "ms": 652,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -181,7 +181,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 2679,
+   "ms": 2450,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -205,7 +205,7 @@
     "content-length": "236",
     "content-type": "text/html; charset=utf-8"
    },
-   "ms": 699,
+   "ms": 651,
    "state": "ok",
    "version": {}
   },
@@ -219,7 +219,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25978,
+   "ms": 25936,
    "state": "down",
    "version": {}
   },
@@ -237,7 +237,7 @@
     "content-length": "409",
     "content-type": "text/html; charset=UTF-8"
    },
-   "ms": 1542,
+   "ms": 1448,
    "state": "ok",
    "version": {}
   },
@@ -255,7 +255,7 @@
     "content-length": "409",
     "content-type": "text/html; charset=UTF-8"
    },
-   "ms": 695,
+   "ms": 781,
    "state": "ok",
    "version": {}
   },
@@ -269,7 +269,7 @@
    "status": null,
    "error": "RemoteDisconnected: Remote end closed connection without response",
    "tls_error": false,
-   "ms": 835,
+   "ms": 938,
    "state": "down",
    "version": {}
   },
@@ -280,14 +280,11 @@
    "kind": "page",
    "url": "https://www.vworld.kr/",
    "method": "GET",
-   "status": 502,
-   "final_url": "https://www.vworld.kr/",
-   "headers": {
-    "content-length": "15",
-    "content-type": "text/plain"
-   },
-   "ms": 532,
-   "state": "error5xx",
+   "status": null,
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "tls_error": false,
+   "ms": 621,
+   "state": "down",
    "version": {}
   },
   {
@@ -298,21 +295,21 @@
    "url": "https://download.geofabrik.de/asia/south-korea-latest.osm.pbf",
    "method": "HEAD",
    "status": 200,
-   "final_url": "https://download.geofabrik.de/asia/south-korea/south-korea-261201.osm.pbf",
+   "final_url": "http://download.geofabrik.de/asia/south-korea/south-korea-261205.osm.pbf",
    "headers": {
-    "last-modified": "Wed, 02 Dec 2026 01:00:35 GMT",
-    "etag": "\"117af13b-6619c2bae86ba\"",
-    "content-length": "293269819",
+    "last-modified": "Sat, 05 Dec 2026 23:53:36 GMT",
+    "etag": "\"117fc205-661ebb375b999\"",
+    "content-length": "293585413",
     "content-type": "application/octet-stream",
     "server": "Apache"
    },
-   "ms": 2075,
+   "ms": 1531,
    "state": "ok",
    "version": {
-    "last-modified": "Wed, 02 Dec 2026 01:00:35 GMT",
-    "content-length": "293269819"
+    "last-modified": "Sat, 05 Dec 2026 23:53:36 GMT",
+    "content-length": "293585413"
    },
-   "changed": false
+   "changed": true
   },
   {
    "id": "ftc-franchise",
@@ -328,7 +325,7 @@
     "content-type": "text/html;charset=utf-8",
     "server": "Apache"
    },
-   "ms": 571,
+   "ms": 564,
    "state": "ok",
    "version": {}
   }
