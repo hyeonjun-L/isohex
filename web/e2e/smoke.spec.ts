@@ -1430,6 +1430,7 @@ test('첫 화면 아래 안내 링크 → 안내 쪽: 문의 메일 · 출처 ·
   await expect(page.locator('a[href="mailto:beeminor60@gmail.com"]')).toBeVisible()
   await expect(page.locator('body')).toContainText('© OpenStreetMap contributors')
   await expect(page.locator('#ver')).toContainText(`자료 판 ${ver}`) // manifest에서 판 · 기간을 채운다
+  await expect(page.locator('#graph')).toHaveAttribute('href', `/data/${ver}/graph/mv.json`) // 이동 그래프 파일(ODbL로 내놓는다)도 판 폴더 주소로
   await page.getByRole('link', { name: '지도로 돌아가기 →' }).click()
   await expect(page.getByTestId('home')).toBeVisible()
 })
