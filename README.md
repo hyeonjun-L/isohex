@@ -14,6 +14,7 @@
 |---|---|
 | `web/` | 웹 앱 — React + TypeScript + Vite, 지도 MapLibre GL JS, 배포 Cloudflare Workers |
 | `web/public/data/` | 웹 앱이 읽는 자료. 판마다 폴더 하나, `latest.json`이 지금 판을 가리킨다 |
+| `web/pages/` | 요약 쪽(동 · 동 × 업종) 만들개 — 빌드 때 `web/public/data/`와 앱의 계산 코드(`web/src/core`)로 `dist/동네/…` 정적 쪽을 만든다. 만들 동 · 업종은 `picks.json` |
 | `web/public/tiles/bldg/` | 3D 건물 타일 (줌 14·15). 건물 자료 기준일마다 폴더 하나, `latest.json`이 지금 판을 가리킨다 |
 | `pipeline/` | `export_web.py` 분석 결과 → 웹 자료 · `probe.py` 자료 사이트 점검 · `fetch_seoul.py` 상권분석 새 분기를 서울 OpenAPI로 받기(인증키 필요, Mac 터미널에서) · `bldg_tiles.py` 건물 타일 |
 | `analysis/` | 분석 코드 (상권 패널·생존·매출 잠재 등) |
@@ -35,8 +36,11 @@ npm run dev        # http://localhost:5173
 
 ```sh
 npm test                                          # 단위 시험
-npx playwright install chromium && npm run e2e    # 브라우저 시험 (데스크톱·폰)
+npm run build                                     # 형 검사 → 빌드 → 요약 쪽 (dist/)
+npx playwright install chromium && npm run e2e    # 브라우저 시험 (데스크톱·폰) — dist/를 띄워 본다
 ```
+
+요약 쪽만 다시 만들 때는 `npm run pages`. `pages/picks.json`의 `live`가 `false`면 쪽에 `noindex`를 달고 sitemap에 넣지 않습니다(검색에 내기 전 확인용).
 
 ## 자료 다시 만들기
 

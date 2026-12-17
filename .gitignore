@@ -31,6 +31,7 @@
 # 웹 앱: 빌드·도구 산출물과 내 키
 /web/node_modules/
 /web/dist/
+/web/.pages-ssr/
 /web/.wrangler/
 /web/test-results/
 /web/playwright-report/
