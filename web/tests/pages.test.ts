@@ -180,6 +180,13 @@ describe('요약 쪽 — 쪽 모양 · 검색에 내기', () => {
     expect(new Set(live.urls).size).toBe(live.urls.length)
   })
 
+  it('검색에 내는 묶음이면 앱 처음 화면 · 안내 쪽에서 목차로 가는 링크가 있다 (링크 없이 sitemap에만 있으면 외딴 쪽이 된다)', () => {
+    if (!picks.live) return
+    expect(readFileSync(new URL('../src/ui/Home.tsx', import.meta.url), 'utf8')).toContain(`href="${ROOT}/"`)
+    expect(readFileSync(new URL('../public/about.html', import.meta.url), 'utf8')).toContain(`href="${ROOT}/"`)
+    expect(live.pages.has(`${ROOT}/`)).toBe(true)
+  })
+
   it('주소는 NFC — 자모를 풀어 쓴 이름이면 실제 사이트에서 404가 난다', () => {
     for (const p of quiet.pages.keys()) expect(p).toBe(p.normalize('NFC'))
   })

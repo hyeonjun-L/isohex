@@ -28,6 +28,7 @@ describe('안내 · 출처 쪽', () => {
     expect(html).toContain('/graph/ODbL.txt')
     expect(html).toContain('계약이나 투자 판단의 근거로 쓰지 마세요')
     expect(html).toContain('<a class="back" href="/">')
+    expect(html).toContain('<a href="/동네/">동네 요약</a>') // 동네 · 업종별 요약 쪽(pages/)으로 가는 길
     expect(html).not.toContain('noindex')
   })
 

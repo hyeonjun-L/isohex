@@ -91,7 +91,8 @@ export default function Home({ data, kinds, onKind, onPlaceQ, onPickKind, onUnm,
         </div>
       )}
       <p className="home-foot hint">
-        <a href="/about.html" data-testid="about-link">안내 · 자료 출처 · 문의</a> — 공공데이터로 만든 추정이에요. 계약 · 투자 판단의 근거가 아니에요.
+        {/* 동네 요약 — 빌드 때 만드는 정적 쪽(pages/, dist/동네/). npm run dev에서는 없는 주소다 */}
+        <a href="/about.html" data-testid="about-link">안내 · 자료 출처 · 문의</a> · <a href="/동네/" data-testid="pages-link">동네 요약</a> — 공공데이터로 만든 추정이에요. 계약 · 투자 판단의 근거가 아니에요.
       </p>
     </section>
   )
