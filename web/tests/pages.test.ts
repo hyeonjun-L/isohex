@@ -8,8 +8,9 @@ import { won } from '../src/core/check'
 import { comma, josa } from '../src/core/format'
 import { levelClass, levelText } from '../src/core/level'
 import { quantile, siteCuts } from '../src/core/site'
+import { LEVEL_COLORS, STORE_COLORS } from '../src/map/palette'
 import { FEW, buildDongs, dongName, loadAll } from '../pages/data'
-import { PAGES_CSS, pairPath } from '../pages/render'
+import { PAGES_CSS, contrast, inkOn, pairPath } from '../pages/render'
 import { type Picks, CANON, MIN_CELLS, MIN_SHOPS, ROOT, buildSite, encPath } from '../pages/site'
 import { type RecRow, headRec } from '../pages/stats'
 
@@ -135,7 +136,7 @@ describe('요약 쪽 — 쪽에 적힌 숫자 = 자료에서 따로 센 값', ()
           expect(t).toContain(`${comma(o)}곳${a.entry.meta.stock.slice(0, 4)}년 말 가게 ${comma(k)}곳`)
         }
         // 칸 지도 — 칸마다 앱 주소(이 업종 코드 · 이 동의 칸), 칸 수만큼
-        const hrefs = [...html.matchAll(/<a href="\/\?kind=([A-Z0-9]+)&amp;cell=([0-9a-f]{15})" rel="nofollow">/g)]
+        const hrefs = [...html.matchAll(/<a href="\/\?kind=([A-Z0-9]+)&amp;cell=([0-9a-f]{15})" rel="nofollow" aria-label="[^"]+">/g)]
         expect(hrefs.length).toBe(cs.length)
         const h3 = new Set(cs.map((i) => a.cells.h3[i]))
         for (const h of hrefs) {
@@ -189,5 +190,46 @@ describe('요약 쪽 — 쪽 모양 · 검색에 내기', () => {
 
   it('주소는 NFC — 자모를 풀어 쓴 이름이면 실제 사이트에서 404가 난다', () => {
     for (const p of quiet.pages.keys()) expect(p).toBe(p.normalize('NFC'))
+  })
+})
+
+// 2026-12-18 접근성 재 보기에서 찾은 것 — 칸 지도를 role="img"로 두어 화면 낭독기가 칸 링크를 못 읽었고, 칸 숫자 가운데 넷이 대비 3.1~4.2:1이었다
+describe('요약 쪽 — 접근성', () => {
+  it('칸 지도는 이름 붙은 묶음이고(그림 하나로 뭉치지 않는다) 칸 링크마다 이름이 있다', () => {
+    let maps = 0
+    for (const [p, html] of live.pages) {
+      for (const svg of html.match(/<svg viewBox[\s\S]*?<\/svg>/g) ?? []) {
+        maps++
+        const head = svg.slice(0, svg.indexOf('>') + 1)
+        expect(head, p).toContain('role="group"')
+        expect(head, p).not.toContain('role="img"')
+        expect(head, p).toMatch(/aria-label="[^"]+ 칸 지도 — 칸 \d+개"/)
+        const links = [...svg.matchAll(/<a [^>]*aria-label="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]
+        expect(links.length, p).toBe((svg.match(/<a /g) ?? []).length) // 칸 링크마다 이름
+        expect(links.length, p).toBeGreaterThan(0)
+        for (const [, name, inner] of links) {
+          expect(name, p).toMatch(/^.+ 가게 수 \d+.* — 지도에서 이 칸 보기$/)
+          // 칸에 보이는 숫자는 이름 안에 낱말 하나로 (WCAG 2.5.3 — 말로 '29 누르기')
+          const shown = /<text[^>]*>([^<]*)<\/text>/.exec(inner)?.[1]
+          if (shown) expect(name.split(/[\s·—]+/), `${p} ${name}`).toContain(shown)
+        }
+      }
+    }
+    expect(maps).toBe(live.pages.size - 1) // 목차 말고는 쪽마다 칸 지도 하나
+  })
+
+  it('칸 색 위 숫자 — 색 단계마다 대비 4.5:1 이상 (밝은 · 어두운 화면)', () => {
+    for (const pal of [LEVEL_COLORS, STORE_COLORS]) {
+      for (const th of ['light', 'dark'] as const) {
+        pal[th].forEach((c, j) => {
+          const ink = inkOn(c)
+          expect(contrast(c, ink), `${th} ${j} ${c} 위 ${ink}`).toBeGreaterThanOrEqual(4.5)
+          // 스타일 파일이 실제로 그 색을 쓴다
+          expect(PAGES_CSS, `${th} ${j}`).toContain(`${pal === LEVEL_COLORS ? 'lv' : 'st'}${j}+text,.t-${pal === LEVEL_COLORS ? 'lv' : 'st'}${j}{fill:${ink}}`)
+        })
+      }
+    }
+    expect(contrast('#ffffff', '#000000')).toBeCloseTo(21, 5)
+    expect(contrast('#777777', '#777777')).toBe(1)
   })
 })

@@ -19,7 +19,7 @@ export default function FitPanel({ title, model, err, line, onBack, onKind }: Pr
     <section className="card fit" aria-label="이 자리에 맞는 업종" data-testid="fit">
       <div className="card-head">
         <div>
-          <h2>이 자리에 맞는 업종</h2>
+          <h2 tabIndex={-1} data-focus="fit">이 자리에 맞는 업종</h2>
           <div className="sub">{title}</div>
         </div>
         <button className="btn-quiet btn-back" onClick={onBack} aria-label="자리 카드로" data-testid="fit-back"><IcoLeft size={18} />자리 카드</button>

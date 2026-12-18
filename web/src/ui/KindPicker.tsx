@@ -43,7 +43,23 @@ export default function KindPicker({ ix, current, mode, initGroup = null, beCode
   const [warn, setWarn] = useState<'full' | 'mix' | null>(null)
   const box = useRef<HTMLInputElement>(null)
   const grps = useRef<HTMLDivElement>(null)
-  useEffect(() => box.current?.focus(), [])
+  // 열면 찾기 칸으로, 닫으면(고르기 · 닫기 · Esc) 연 단추로 초점을 돌려준다 — 돌려주지 않으면 초점이 쪽 맨 앞으로 사라져
+  // 키보드로는 처음부터 다시 Tab을 눌러야 했다 (2026-12-18 접근성). 연 단추가 사라졌으면(처음 화면 → 지도) 업종 칩으로.
+  // 돌려주기는 키 누름이 끝난 뒤에(setTimeout) — 찾기 칸에서 Enter로 고를 때 그 자리에서 초점을 옮기면, 같은 Enter가
+  // 연 단추를 눌러 창이 다시 열렸다(브라우저 시험 smoke '세탁소' · '견줄 업종(bei)'이 잡음)
+  useEffect(() => {
+    const back = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    const input = box.current
+    input?.focus()
+    return () => {
+      setTimeout(() => {
+        if (input?.isConnected) return // 개발 모드(StrictMode)가 효과를 두 번 부를 때 — 창은 아직 열려 있다
+        if (document.activeElement && document.activeElement !== document.body) return // 그 사이 다른 곳에 초점이 갔다
+        const to = back?.isConnected ? back : document.querySelector<HTMLElement>('[data-testid="kind-btn"]')
+        to?.focus({ preventScroll: true })
+      }, 0)
+    }
+  }, [])
   // 고른 묶음 칩이 줄 밖이면 보이게 — 처음 화면 '무인매장 6종'으로 열면 줄 맨 끝이다
   useEffect(() => {
     grps.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })

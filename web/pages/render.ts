@@ -37,10 +37,19 @@ export const pairPath = (s: Pick<Site, 'root'>, gu: string, dong: string, ind: s
 
 const TYPE_NM: Record<PlaceType, string> = { few: '가게가 거의 없는 곳', busy: '가게가 아주 많은 번화가', work: '회사·학교가 많은 업무 중심지', home: '사는 사람이 많은 주거지', mixed: '사는 곳과 가게가 섞인 곳' }
 
-/** 색 위 글자 — 바탕이 어두우면 흰 글자 */
-function inkOn(hex: string): string {
+const lum = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#111418' : '#ffffff'
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+/** 두 색의 대비 (WCAG 2 — 1:1 ~ 21:1) */
+export function contrast(x: string, y: string): number {
+  const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p)
+  return (hi + 0.05) / (lo + 0.05)
+}
+/** 색 위 글자 — 먹(--ink) · 흰 가운데 대비가 큰 쪽. 그래도 4.5:1에 못 미치면 순검정 (2026-12-18 접근성 재 보기: 밝기 문턱 하나로 고르면 가운데 색 넷이 3.1~4.2:1이었다) */
+export function inkOn(hex: string): string {
+  const best = contrast(hex, '#111418') >= contrast(hex, '#ffffff') ? '#111418' : '#ffffff'
+  return contrast(hex, best) >= 4.5 || contrast(hex, '#000000') < contrast(hex, best) ? best : '#000000'
 }
 
 function paletteCss(prefix: string, pal: { light: string[]; dark: string[] }): string {
@@ -179,6 +188,9 @@ interface HexCell {
   label: string
   href: string | null
   title: string
+  /** 링크 이름(화면 낭독기 · 음성 조작) — 칸에 보이는 숫자가 낱말 하나로 들어 있어야 '29 누르기'처럼 말로 고를 수 있다(WCAG 2.5.3).
+   *  그래서 '29곳'(붙여 씀) · '1,160'(쉼표)이 아니라 '가게 수 29' 꼴 */
+  name: string
 }
 
 /** 육각 칸 작은 지도 — 칸 모양은 h3로 우리가 그린다(배경지도 없음). 동 밖 둘레 칸은 테두리만 */
@@ -208,14 +220,16 @@ function hexMap(c: Ctx, cells: HexCell[], dongCells: readonly number[], d: numbe
   for (const x of cells) {
     const b = bounds(x.h3), [mx, my] = mid(b)
     const inner = `<path class="hx ${x.cls}" d="${path(b)}"><title>${esc(x.title)}</title></path>${x.label && hexW >= 22 ? `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}">${esc(x.label)}</text>` : ''}`
-    out.push(x.href ? `<a href="${esc(x.href)}" rel="nofollow">${inner}</a>` : `<g>${inner}</g>`)
+    // 링크 이름 — <title>은 마우스 풍선말이고, 화면 낭독기에는 aria-label로 읽힌다
+    out.push(x.href ? `<a href="${esc(x.href)}" rel="nofollow" aria-label="${esc(x.name)} — 지도에서 이 칸 보기">${inner}</a>` : `<g>${inner}</g>`)
   }
   const R = 6378137
   for (const st of c.stations[d]) {
     const ln = (st.x / R) * 180 / Math.PI, la = (2 * Math.atan(Math.exp(st.y / R)) - Math.PI / 2) * 180 / Math.PI
     out.push(`<circle class="dot" cx="${X(ln)}" cy="${Y(la)}" r="4"/><text class="stn" x="${(X(ln) + 7).toFixed(1)}" y="${(Y(la) + 4).toFixed(1)}" style="text-anchor:start">${esc(st.nm)}역</text>`)
   }
-  return `<svg viewBox="-4 -4 ${W + 8} ${H + 8}" role="img" aria-label="${esc(aria)}" style="--fs:${fs}px;--fs2:${Math.max(9, Math.min(13, hexW * 0.26)).toFixed(1)}px"><defs><pattern id="hatch" width="5" height="5" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="2" height="5" fill="var(--hatch)"/></pattern></defs>${out.join('')}</svg>`
+  // role="img"로 두면 안의 칸 링크가 화면 낭독기에 읽히지 않는다(axe nested-interactive) — 이름 붙은 묶음(group)으로
+  return `<svg viewBox="-4 -4 ${W + 8} ${H + 8}" role="group" aria-label="${esc(aria)}" style="--fs:${fs}px;--fs2:${Math.max(9, Math.min(13, hexW * 0.26)).toFixed(1)}px"><defs><pattern id="hatch" width="5" height="5" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="2" height="5" fill="var(--hatch)"/></pattern></defs>${out.join('')}</svg>`
 }
 
 const legend = (prefix: string, labels: readonly string[], none?: string) =>
@@ -295,6 +309,7 @@ export function pairPage(c: Ctx, s: Site, st: PairStat, ds: DongStat, pairOf: (d
   const cells = st.perCell.map((x) => ({
     h3: a.cells.h3[x.i], cls: lvCls(x.cls), label: x.n ? String(x.n) : '', href: app(x.i),
     title: `${nm} ${x.n}곳 · 매출 수준 ${levelText(x.pct)}`,
+    name: `${nm} 가게 수 ${x.n} · 매출 수준 ${levelText(x.pct)}`,
   }))
   const map = hexMap(c, cells, dong.cells, st.d, `${dong.nm} ${nm} 매출 수준 칸 지도 — 칸 ${dong.cells.length}개`)
 
@@ -385,6 +400,7 @@ export function dongPage(c: Ctx, s: Site, ds: DongStat): { path: string; html: s
   const cells = dong.cells.map((i) => ({
     h3: a.cells.h3[i], cls: `st${storeClass(a.cells.n300[i])}`, label: String(a.cells.n300[i]), href: `${s.origin}/?cell=${a.cells.h3[i]}`,
     title: `둘레 300m 가게 ${comma(a.cells.n300[i])}곳`,
+    name: `둘레 300m 가게 수 ${a.cells.n300[i]}`,
   }))
   const map = hexMap(c, cells, dong.cells, ds.d, `${dong.nm} 가게가 모인 정도 칸 지도 — 칸 ${dong.cells.length}개`)
   const nbs = c.nbDongs[ds.d].map((d) => c.dongs[d]).sort((x, y) => y.cells.length - x.cells.length).slice(0, 10).map((x) => {

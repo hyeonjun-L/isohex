@@ -80,6 +80,16 @@ code { font-size: 1em; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .app { height: 100%; display: flex; flex-direction: column; }
+/* 무대 뒤쪽 묶음 — 상자 없이(자식들은 무대에 바로 놓인 것처럼) 묶기만 한다. 업종 고르기 창이 열리면 이 묶음에 inert를 걸어
+   창 뒤의 지도 · 패널에 초점 · 누르기가 닿지 않게 한다 (2026-12-18 접근성 — 창은 aria-modal인데 뒤가 열려 있었다) */
+.stage-bg { display: contents; }
+/* 찾기 칸으로 건너뛰기 — Tab을 처음 누르면 맨 먼저 나타난다(지도 · 지도 단추 · 칩을 건너뛴다). 평소에는 화면 밖 (2026-12-18 접근성) */
+.skip {
+  position: absolute; z-index: 10; top: 8px; left: 8px; min-height: var(--tap); padding: 0 16px;
+  border: 0; border-radius: var(--radius); background: var(--primary); color: var(--on-primary);
+  font-size: var(--fs-body); font-weight: 700; cursor: pointer; transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
 
 .ghost {
   min-height: var(--tap); padding: 0 14px; font-weight: 700;
@@ -90,6 +100,8 @@ code { font-size: 1em; }
 /* 키보드 초점 — 겹테(--ring)는 :focus-visible에만, 손가락 · 마우스로 누를 때는 나오지 않는다.
    글을 넣는 칸은 눌러도 초점이 보여야 해서 테두리를 먹 2px로 (그 칸이 있는 상자 테두리를 따로 그리면 그쪽에서) */
 :focus-visible { outline: none; box-shadow: var(--ring); }
+/* 화면이 바뀐 뒤 초점을 옮겨 두는 제목(자리 카드 · 손익 점검) — 화면 낭독기가 읽을 자리라 겹테는 그리지 않는다 */
+[data-focus]:focus-visible { box-shadow: none; }
 input:not([type='checkbox'], [type='radio'], [type='range']):focus, textarea:focus { outline: none; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible { box-shadow: none; outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -466,6 +478,8 @@ input:is([type='checkbox'], [type='radio'], [type='range']):focus-visible { box-
 .ctrl-stack .ctrl:first-child { border-radius: var(--radius) var(--radius) 0 0; border-bottom: 1px solid var(--line); }
 .ctrl-stack .ctrl:last-child { border-radius: 0 0 var(--radius) var(--radius); }
 .ctrl-stack .ctrl:active { background: var(--surface-2-pressed); }
+/* 쌓인 단추(확대 · 축소)도 키보드 초점 겹테 — 위 줄의 box-shadow: none이 덮고 있었다 (2026-12-18 접근성). 옆 단추에 가리지 않게 위로 */
+.ctrl-stack .ctrl:focus-visible { position: relative; z-index: 1; box-shadow: var(--ring); }
 .ctrl-note { max-width: 220px; margin: 0; padding: 8px 12px; border-radius: var(--radius); background: var(--float); box-shadow: var(--shadow-float); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--ink-2); word-break: keep-all; }
 @media (max-width: 639px) {
   .map-ctrl { top: calc(var(--map-top, 124px) + 12px + env(safe-area-inset-top)); }

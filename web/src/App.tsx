@@ -44,6 +44,7 @@ import { useFind } from './ui/useFind'
 import { useLayer } from './ui/useLayer'
 import { useNarrow } from './ui/useNarrow'
 import { useSheetSize } from './ui/useSheetSize'
+import { focusPanel, focusSoon } from './ui/focus'
 import { timeText } from './core/travel/times'
 import { MAP_COLORS, type Theme } from './map/palette'
 
@@ -442,6 +443,7 @@ export default function App() {
     setFitting(false)
     setChecking(true)
     setSheet('full')
+    focusPanel('check')
   }
   const flyTo = (cell: number) => {
     const [lat, lng] = cellToLatLng(data!.cells.h3[cell])
@@ -583,13 +585,20 @@ export default function App() {
   if (err) return <StatePage kind="data" detail={err} />
   if (!data || !kinds) return <LoadingView prog={prog} cells={data?.cells.h3.length ?? null} narrow={narrow} placeholder={ADDR_ON ? '주소 · 동네 · 역 · 업종 찾기' : '동네 · 역 · 업종 찾기'} />
 
+  const pickerOpen = !!picking && !!kinds
+  // 건너뛰기 단추 — 찾기 칸, 폰 후보 찾기라 찾기 칸 자리에 조건 띠가 섰으면 그 띠의 첫 단추
+  const skipToSearch = () => {
+    const to = searchRef.current ?? document.querySelector<HTMLElement>('.topbar button') ?? sheetRef.current?.querySelector<HTMLElement>('button, a[href], input')
+    to?.focus()
+  }
+
   // 찾기 칸 — 폰은 지도 위 맨 위, 데스크톱은 패널 맨 위. 후보 찾기는 폰에서 그 자리에 조건 띠가 선다
   const search = (
     <SearchBar
       data={data}
       kinds={kindsAll}
-      onKind={(c) => { setKind(c); if (tab === 'home') go('map') }}
-      onPlace={(p) => { const chk = q3; go('map'); setSelected(p.cell); flyTo(p.cell); if (chk) openCheck() }}
+      onKind={(c) => { setKind(c); if (tab === 'home') go('map'); focusSoon(() => document.querySelector<HTMLElement>('[data-testid="kind-btn"]')) }}
+      onPlace={(p) => { const chk = q3; go('map'); setSelected(p.cell); flyTo(p.cell); if (chk) openCheck(); else focusPanel('card') }}
       onHome={() => { go('home'); setTour(0) }}
       box={box.length > 0 && tab !== 'box' ? { n: box.length, onOpen: () => { go('box'); setTour(0) } } : null}
       hint={q3 ? (ADDR_ON ? '매물 주소(망원로 23)나 동 · 역 이름을 넣으면 그 자리 손익 점검이 열려요.' : '매물이 있는 동이나 역 이름을 넣으면 그 자리 손익 점검이 열려요.') : null}
@@ -629,6 +638,10 @@ export default function App() {
   return (
     <div className="app">
       <main className="stage" ref={stageRef} style={{ '--pw': `${panelW}px`, '--map-top': `${mapTop}px` } as CSSProperties}>
+        {/* 업종 고르기 창(aria-modal)이 열리면 뒤쪽을 통째로 inert — 창 뒤의 지도 · 패널에 초점이 가지 않게 (2026-12-18 접근성) */}
+        <div className="stage-bg" inert={pickerOpen || undefined}>
+        {/* 건너뛰기 — Tab을 처음 누르면 나타난다. 지도 · 지도 단추 · 칩(Tab 열한 번)을 건너 찾기 칸으로 */}
+        <button className="skip" onClick={skipToSearch} data-testid="skip">{narrow && strip ? '위 조건 띠로 건너뛰기' : '찾기 칸으로 건너뛰기'}</button>
         <MapBoundary onFail={(e) => setMapFail({ kind: /webgl/i.test(e.message) ? 'nogl' : 'map', msg: e.message })}>
         <Suspense fallback={<div className="map map-wait" aria-busy="true" />}>
         <MapView
@@ -690,18 +703,6 @@ export default function App() {
         )}
         {init.protoOn && (
           <ProtoPanel proto={proto} onChange={setProto} onGo={(at) => setGoTo((g) => ({ at, n: (g?.n ?? 0) + 1 }))} />
-        )}
-        {picking && kinds && (
-          <KindPicker
-            ix={kinds.ix}
-            current={kind}
-            mode={picking}
-            initGroup={pickGroup}
-            beCodes={beCodes}
-            onPick={onPickOne}
-            onTwo={onPickTwo}
-            onClose={() => { setPicking(null); setPickGroup(null) }}
-          />
         )}
         <Panel
           data={data}
@@ -777,19 +778,19 @@ export default function App() {
               onReset={() => setCi({})}
               bei={bei}
               onBei={setBei}
-              onBack={() => setChecking(false)}
+              onBack={() => { setChecking(false); focusPanel('card') }}
               onPickKind={() => setPicking('one')}
             />
           ) : null}
-          onFit={selected != null ? () => { setChecking(false); setFitting(true); setSheet('full') } : null}
+          onFit={selected != null ? () => { setChecking(false); setFitting(true); setSheet('full'); focusPanel('fit') } : null}
           fit={fitting && !checking && selected != null ? (
             <FitPanel
               title={data.dongs[data.cells.dong[selected]].split('|').join(' · ')}
               model={fitModel}
               err={fitErr}
               line={fitModel ? fitLine(data.dongs[data.cells.dong[selected]].split('|')[0], fitModel) : null}
-              onBack={() => setFitting(false)}
-              onKind={(c) => { setKind(c); setPair(null); setFitting(false) }}
+              onBack={() => { setFitting(false); focusPanel('card') }}
+              onKind={(c) => { setKind(c); setPair(null); setFitting(false); focusPanel('card') }}
             />
           ) : null}
           onFindHere={() => {
@@ -832,6 +833,19 @@ export default function App() {
             />
           }
         />
+        </div>
+        {picking && kinds && (
+          <KindPicker
+            ix={kinds.ix}
+            current={kind}
+            mode={picking}
+            initGroup={pickGroup}
+            beCodes={beCodes}
+            onPick={onPickOne}
+            onTwo={onPickTwo}
+            onClose={() => { setPicking(null); setPickGroup(null) }}
+          />
+        )}
       </main>
     </div>
   )

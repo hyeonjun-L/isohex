@@ -146,7 +146,8 @@ export default function PlaceCard({ card, onClose, ctx = null, onFindHere = null
       )}
       <div className="card-head">
         <div>
-          <h2>{card.title}</h2>
+          {/* 찾기로 자리를 고르면 초점이 여기로 온다(App focusSoon) — 화면 낭독기가 바뀐 카드를 바로 읽게 */}
+          <h2 tabIndex={-1} data-focus="card">{card.title}</h2>
           <div className="sub" data-testid="card-sub">{card.sub}</div>
         </div>
         {!ctx && !back && (
@@ -274,7 +275,7 @@ export default function PlaceCard({ card, onClose, ctx = null, onFindHere = null
       </Fold>
 
       {card.links.length > 0 && (
-        <div className="out-links" aria-label="다른 서비스에서 보기" data-testid="out-links">
+        <div className="out-links" role="group" aria-label="다른 서비스에서 보기" data-testid="out-links">
           {card.links.map((l) => (
             <a key={l.key} className="out-link" href={l.href} target="_blank" rel="noopener noreferrer" data-testid={`link-${l.key}`}>
               <span className="ol-t">

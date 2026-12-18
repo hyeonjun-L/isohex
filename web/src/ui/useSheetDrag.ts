@@ -32,7 +32,8 @@ export function useSheetDrag(on: boolean, aside: RefObject<HTMLElement | null>, 
   // 지금 내용으로 본 세 높이 — 내용이 짧으면 반 · 크게가 내용 높이에서 멈춘다
   const levels = (): Record<Sheet, number> & { max: number } => {
     const a = aside.current!, b = body.current
-    const H = a.parentElement?.clientHeight ?? window.innerHeight
+    // 무대(.stage) 높이 — 바로 위 부모는 상자 없는 묶음(.stage-bg, display: contents)이라 높이가 0이다 (2026-12-18)
+    const H = a.closest<HTMLElement>('.stage')?.clientHeight ?? window.innerHeight
     const natural = b ? a.offsetHeight - b.clientHeight + b.scrollHeight : a.scrollHeight
     return { peek: Math.min(SHEET_PEEK, natural), half: Math.min(natural, Math.round(H * SHEET_HALF)), full: Math.min(natural, H - SHEET_GAP), max: H - SHEET_GAP }
   }

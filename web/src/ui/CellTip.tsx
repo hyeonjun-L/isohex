@@ -33,7 +33,8 @@ export default function CellTip({ text, selected, left, top }: Props) {
 
   // 자리 잡기 — 말풍선 높이를 잰 뒤에. 칸 가운데보다 34px 위(제목 줄이 칸 높이에 온다), 지도 틀 안으로
   useLayoutEffect(() => {
-    const el = ref.current, box = el?.parentElement
+    // 무대(.stage) 크기 안으로 — 바로 위 부모는 상자 없는 묶음(.stage-bg, display: contents)이라 크기가 0이다 (2026-12-18)
+    const el = ref.current, box = el?.closest<HTMLElement>('.stage')
     if (!el || !box || !h || !t) return
     const off = Math.max(h.r + GAP, t.pin ? 26 : 0)
     const right = h.x + off, room = box.clientWidth - 12

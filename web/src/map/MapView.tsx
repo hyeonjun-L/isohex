@@ -70,6 +70,17 @@ type Cam = { center: [number, number]; zoom: number; pitch: number; bearing: num
 
 const VWORLD_KEY = cleanKey(import.meta.env.VITE_VWORLD_KEY as string | undefined)
 const SEOUL: [number, number] = [126.986, 37.5615]
+// 지도 라이브러리가 스스로 다는 말 — 기본이 영어라('Map' · 'Toggle attribution') 화면 낭독기가 영어로 읽었다 (2026-12-18 접근성).
+// 지도 틀(캔버스)은 키보드로 화살표 · + · −가 된다
+const MAP_LOCALE: Record<string, string> = {
+  'Map.Title': '지도 — 화살표 키로 옮기고 + · − 키로 확대 · 축소해요',
+  'AttributionControl.ToggleAttribution': '자료 출처 펴기 · 접기',
+  'AttributionControl.MapFeedback': '지도 의견 보내기',
+  'Marker.Title': '지도 표시',
+  'Popup.Close': '닫기',
+  'LogoControl.Title': 'MapLibre 로고',
+}
+
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 const narrow = () => window.innerWidth < 640
 const NONE: ExpressionSpecification = ['==', ['coalesce', ['feature-state', 'c'], -1], -1]
@@ -292,6 +303,7 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
       maxZoom: 17.5,
       attributionControl: { compact: true },
       canvasContextAttributes: { antialias: true },
+      locale: MAP_LOCALE,
     })
     // 여백(위 찾기 칸 · 칩 줄, 아래 시트)을 먼저 주고 처음 자리로 간 뒤에 움직일 범위를 건다 — 여백 없이 범위부터 걸면
     // 지도 틀 전체(폰 839px)가 범위 안에 들도록 줌을 당겨, 시트 위에 서울이 다 보이지 않았다

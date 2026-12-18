@@ -217,7 +217,7 @@ export default function CheckPanel({ data, cell, kind, un, inp, example, onInp, 
     <section className="check" aria-label="손익 점검" data-testid="check">
       <div className="card-head">
         <div>
-          <h2>손익 점검</h2>
+          <h2 tabIndex={-1} data-focus="check">손익 점검</h2>
           <div className="sub" data-testid="check-where">{where}</div>
         </div>
         <button className="btn-quiet chk-back" onClick={onBack} data-testid="check-back"><IcoLeft size={18} />자리 카드</button>
