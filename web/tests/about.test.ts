@@ -32,6 +32,23 @@ describe('안내 · 출처 쪽', () => {
     expect(html).not.toContain('noindex')
   })
 
+  // 2026-12-19 — 안내 쪽에만 링크 미리보기 태그가 하나도 없었다(카카오톡에 보내면 맨 제목만 나옴)
+  it('링크 미리보기(og) — 처음 쪽 · 안내 쪽 모두 제목 · 설명 · 그림(크기까지) · og:url = 정식 주소', () => {
+    for (const [name, doc] of [['index.html', idx], ['about.html', html]] as const) {
+      const canon = /<link rel="canonical" href="([^"]+)"/.exec(doc)?.[1]
+      expect(canon, name).toBeTruthy()
+      expect(doc, name).toContain(`<meta property="og:url" content="${canon}" />`) // 카카오는 og:url 주소를 다시 읽는다
+      for (const p of ['og:title', 'og:description', 'og:type', 'og:site_name']) expect(doc, `${name} ${p}`).toMatch(new RegExp(`<meta property="${p}" content="[^"]+"`))
+      expect(doc, name).toContain('<meta property="og:image" content="https://isohex.leehyeonjun.com/og.png" />')
+      expect(doc, name).toContain('<meta property="og:image:width" content="1200" />')
+      expect(doc, name).toContain('<meta property="og:image:height" content="630" />')
+      expect(doc, name).toContain('<meta name="twitter:card" content="summary_large_image" />')
+    }
+    // 그림 파일이 정말 1200×630 — PNG 머리(IHDR)의 너비 · 높이
+    const png = readFileSync(new URL('og.png', ROOT))
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630])
+  })
+
   it('index.html — 검색 허용(noindex 없음) · 설명 · canonical · 안내 링크', () => {
     expect(idx).not.toContain('noindex')
     expect(idx).toMatch(/<meta name="description" content=".{60,}"/)

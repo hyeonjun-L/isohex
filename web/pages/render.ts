@@ -161,6 +161,8 @@ function page(s: Site, h: Head, body: string): string {
 <meta property="og:title" content="${esc(h.title)}">
 <meta property="og:description" content="${esc(h.desc)}">
 <meta property="og:image" content="${s.canon}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:url" content="${esc(url)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">

@@ -153,6 +153,9 @@ describe('요약 쪽 — 쪽 모양 · 검색에 내기', () => {
     for (const [p, html] of quiet.pages) {
       expect(html.match(/<h1>/g)?.length, p).toBe(1)
       expect(html, p).toContain(`<link rel="canonical" href="${CANON}${encPath(p)}">`)
+      // 링크 미리보기 — 카카오는 og:url 주소를 다시 읽으므로 정식 주소와 같게 · 그림 크기까지(처음 쪽과 같게, 2026-12-19)
+      expect(html, p).toContain(`<meta property="og:url" content="${CANON}${encPath(p)}">`)
+      expect(html, p).toContain(`<meta property="og:image" content="${CANON}/og.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">`)
       expect(html, p).not.toMatch(/undefined|NaN|\[object|null곳/)
       expect(html, p).toContain(quiet.css.path)
       expect(html, p).toContain('© OpenStreetMap contributors')
