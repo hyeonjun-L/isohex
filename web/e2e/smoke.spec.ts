@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { cellToLatLng, latLngToCell } from 'h3-js'
-import { buildPlaceIndex, findPlace, placeGrid, type StationData } from '../src/core/places'
+import { buildPlaceIndex, findPlace, placeGrid, stationFrom, type StationData } from '../src/core/places'
+import { LIST_MAX, rowSub } from '../src/core/cellList'
 import { rowValue, type BeRow } from '../src/core/breakeven'
 import { CHECK_DEFAULT, type BeInd, type BeMeta, type CheckInputs, beFor, runCheck, won } from '../src/core/check'
 import { type KindsData, kindIndex } from '../src/core/kinds'
@@ -544,6 +545,161 @@ test('동네 보기 — 폰은 시트 살짝(지도 크게)에서 쉬고, 칸을
   await mapReady(page)
   await expect(page.getByTestId('un-intro')).toBeVisible()
   await expect(panel).toHaveClass(/sheet-half/)
+})
+
+test('이 화면 칸 목록 — 지도에 보이는 칸을 값 순으로, 줄에 초점이 가면 지도에 테두리, 줄을 누르면 카드(← 목록), 지도를 옮기면 바뀌고 뒤로 가기로 닫힌다', async ({ page }) => {
+  const narrow = page.viewportSize()!.width < 640
+  const panel = page.locator('aside.panel')
+  const cafe = index.find((d) => d.nm === '카페')!
+  const v = read<{ v: (number | null)[] }>(`ind/${cafe.k}.json`).v
+  const grid = placeGrid(cells)
+  const places = buildPlaceIndex(grid, dongs, read<StationData>('places/stations.json'))
+  // 망원역 둘레 · 연남동 둘레 — 시험이 따로 세는 칸(중심이 둘레 5km 안)
+  const around = (lng: number, lat: number) => cells.h3.flatMap((h, i) => {
+    const [a, b] = cellToLatLng(h)
+    return Math.abs(b - lng) < 0.05 && Math.abs(a - lat) < 0.05 ? [[i, b, a]] : []
+  })
+  /** 지금 지도 여백(패널 · 시트 · 칩 줄에 가리지 않는 곳) 안에 중심이 그려지는 칸 */
+  const seenNow = (pts: number[][]) => page.evaluate((pts) => {
+    const m = window.__jeomji!.map, { top = 0, right = 0, bottom = 0, left = 0 } = m.getPadding(), c = m.getContainer()
+    return pts.filter(([, lng, lat]) => {
+      const p = m.project([lng, lat])
+      return p.x >= left && p.x <= c.clientWidth - right && p.y >= top && p.y <= c.clientHeight - bottom
+    }).map(([i]) => i)
+  }, pts)
+  const rowIds = () => page.getByTestId('list-rows').locator('[data-cell]').evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.cell)))
+  const heading = page.locator('[data-focus="list"]')
+  /** 지도의 목록 테두리(ring)에 선 칸 */
+  const ringIds = () => page.evaluate(async () => {
+    const s = window.__jeomji!.map.getSource('ring') as unknown as { getData: () => Promise<{ features: { properties: { i: number } }[] }> }
+    return (await s.getData()).features.map((f) => f.properties.i)
+  })
+  const order = (seen: number[], hi: boolean) => seen.filter((i) => v[i] != null).sort((a, b) => (hi ? v[b]! - v[a]! : v[a]! - v[b]!) || a - b).slice(0, LIST_MAX)
+  /** 지도가 멈추고 목록(제목의 칸 수 · 높은 순 줄)이 지금 화면과 같아질 때까지 — 그때의 화면 안 칸.
+   *  폰은 시트 높이가 바뀌면 지도 여백이 뒤따라 바뀌며 지도가 옮겨 간다 — 그 뒤의 화면과 맞아야 한다 */
+  async function settled(pts: number[][]): Promise<number[]> {
+    let seen: number[] = []
+    await expect.poll(async () => {
+      await page.waitForFunction(() => window.__jeomji!.map.loaded() && !window.__jeomji!.map.isMoving())
+      seen = await seenNow(pts)
+      const h = await heading.textContent(), ids = await rowIds()
+      return h === `이 화면의 칸 ${seen.length.toLocaleString('ko-KR')}개` && JSON.stringify(ids) === JSON.stringify(order(seen, true))
+    }, { timeout: 20_000 }).toBe(true)
+    return seen
+  }
+
+  await page.goto('/?kind=I21201')
+  await mapReady(page)
+  await page.evaluate(() => window.__jeomji!.map.jumpTo({ center: [126.9075, 37.5545], zoom: 14.6 }))
+  // 목록이 처음 선 뒤로 줄이 바뀌는지 적어 둔다 — 폰에서 시트가 반으로 오르기 전 넓은 지도로 센 줄이 섰다가 바로 바뀌던 것(12-19)
+  await page.evaluate(() => {
+    const w = window as unknown as { __listCounts: string[] }
+    w.__listCounts = []
+    new MutationObserver(() => {
+      const h = document.querySelector('[data-focus="list"]')?.textContent ?? ''
+      if (/\d/.test(h) && w.__listCounts.at(-1) !== h) w.__listCounts.push(h)
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  await page.getByTestId('list-open').click()
+  await expect(page).toHaveURL(/list=1/)
+  await expect(heading).toBeFocused()
+  if (narrow) await expect(panel).toHaveClass(/sheet-half/)
+  // 줄이 바뀌어도 화면 낭독기가 다 읽어 내리지 않게 — 알림 영역(aria-live) 밖
+  await expect(page.locator('[aria-live] [data-testid="cell-list"]')).toHaveCount(0)
+  await expect(page.getByTestId('list-head')).toHaveText('카페 · 매출 수준(추정) 높은 순')
+
+  // ① 높은 순 — 시험이 센 화면 안 칸을 매출 수준 높은 순으로(같으면 칸 번호 순), 값이 없는 칸은 빼고 센다
+  const mw = around(126.9075, 37.5545)
+  let seen = await settled(mw)
+  expect(seen.length).toBeGreaterThan(5)
+  let want = order(seen, true)
+  expect(await rowIds()).toEqual(want)
+  expect(await page.evaluate(() => (window as unknown as { __listCounts: string[] }).__listCounts)).toEqual([`이 화면의 칸 ${seen.length}개`])
+  // 폰 — [이 화면 칸 목록]을 누른 손가락 자리에 새로 선 줄을 '마우스를 올린' 것으로 잡아 테두리를 그리지 않는다
+  if (narrow) expect(await ringIds()).toEqual([])
+  const none = seen.filter((i) => v[i] == null).length
+  if (none) await expect(page.getByTestId('list-none')).toContainText(`추정 안 함 칸 ${none}개`)
+  // 줄 글 — 동 · 구 · 값(말풍선과 같은 말) · 가까운 역(방향) · 반경 300m 가게 수
+  const top = page.getByTestId('list-rows').locator(`[data-cell="${want[0]}"]`)
+  const [dg, gu] = dongs[cells.dong[want[0]]].split('|')
+  await expect(top.locator('.pl')).toHaveText(`${dg} ${gu}`)
+  await expect(top.locator('.tm')).toHaveText(levelText(toPct(v[want[0]])))
+  await expect(top.locator('.cr-sub')).toHaveText(rowSub(stationFrom(places, grid.x[want[0]], grid.y[want[0]], 1000), cells.n300[want[0]], 'pot'))
+  // 줄에 선 칸은 지도에서 패널 · 시트에 가리지 않은 곳에 있다
+  const box = (await panel.boundingBox())!
+  for (const i of want.slice(0, 5)) {
+    const [lat, lng] = cellToLatLng(cells.h3[i])
+    const p = await page.evaluate(([lng, lat]) => window.__jeomji!.map.project([lng, lat]), [lng, lat])
+    if (narrow) expect(p.y).toBeLessThan(box.y)
+    else expect(p.x).toBeGreaterThan(box.x + box.width)
+  }
+
+  // ② 낮은 순
+  await page.getByTestId('list-lo').click()
+  await expect(page.getByTestId('list-lo')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('list-head')).toHaveText('카페 · 매출 수준(추정) 낮은 순')
+  expect(await rowIds()).toEqual(order(seen, false))
+  await page.getByTestId('list-hi').click()
+
+  // ③ 줄에 초점(키보드) · 마우스가 가면 지도의 그 칸에 테두리, Enter로 카드 — 닫기 대신 '← 목록', 돌아오면 초점은 그 줄
+  const second = page.getByTestId('list-rows').locator(`[data-cell="${want[1]}"]`)
+  await second.focus()
+  await expect.poll(ringIds).toEqual([want[1]])
+  if (!narrow) {
+    await top.hover()
+    await expect.poll(ringIds).toEqual([want[0]])
+  }
+  await second.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-focus="card"]')).toBeFocused()
+  await expect(page).toHaveURL(new RegExp(`cell=${cells.h3[want[1]]}`))
+  await expect(page).toHaveURL(/list=1/)
+  await expect.poll(ringIds).toEqual([]) // 카드를 여는 동안 목록 테두리는 지운다(고른 칸은 고른 칸 테두리)
+  await expect(page.getByRole('button', { name: '고른 칸 지우기' })).toHaveCount(0)
+  await page.getByRole('button', { name: '칸 목록으로' }).click()
+  await expect(page.getByTestId('cell-list')).toBeVisible()
+  await expect(second).toBeFocused()
+  if (narrow) await expect(panel).toHaveClass(/sheet-half/)
+
+  // ④ 지도를 옮기면 목록도 — 연남동 둘레
+  await page.evaluate(() => window.__jeomji!.map.jumpTo({ center: [126.9235, 37.5625], zoom: 14.6 }))
+  const yn = around(126.9235, 37.5625)
+  seen = await settled(yn)
+  want = order(seen, true)
+  expect(await rowIds()).toEqual(want)
+
+  // ⑤ 폰 — 시트를 크게 펴 줄을 읽는 동안은 지도가 가려도 줄이 그대로, 다시 내리면 지도를 따라간다
+  if (narrow) {
+    const before = await heading.textContent()
+    await page.getByTestId('sheet-handle').click()
+    await expect(panel).toHaveClass(/sheet-full/)
+    await page.waitForTimeout(600)
+    await expect(heading).toHaveText(before!)
+    expect(await rowIds()).toEqual(want)
+    await page.getByTestId('sheet-handle').click() // 크게 → 지도 크게(살짝)
+    await expect(panel).toHaveClass(/sheet-peek/)
+    await page.getByTestId('sheet-handle').click() // 살짝 → 반
+    await expect(panel).toHaveClass(/sheet-half/)
+    seen = await settled(yn)
+    expect(await rowIds()).toEqual(order(seen, true))
+  }
+
+  // ⑥ 지표를 바꾸면 줄도 그 지표로 — 같은 업종(곳 수)
+  await page.getByTestId('show-same').click()
+  await expect(page.getByTestId('list-head')).toHaveText('카페 · 같은 업종 많은 순')
+  await expect(page.getByTestId('list-rows').locator('.tm').first()).toHaveText(/^[\d,]+곳$/)
+
+  // ⑦ 닫으면 안내 칸, 초점은 [이 화면 칸 목록] — 다시 열고 뒤로 가기로 닫는다
+  await page.getByTestId('list-close').click()
+  await expect(page.getByTestId('cell-list')).toHaveCount(0)
+  await expect(page.getByTestId('list-open')).toBeFocused()
+  await expect(page).not.toHaveURL(/list=1/)
+  await page.getByTestId('list-open').click()
+  await expect(page).toHaveURL(/list=1/)
+  await page.goBack()
+  await expect(page.getByTestId('cell-list')).toHaveCount(0)
+  await expect(page.getByTestId('list-open')).toBeVisible()
+  if (narrow) await expect(panel).toHaveClass(/sheet-peek/)
 })
 
 test('후보 찾기 — 시청역 예시에서 차 30분 카페: 깔때기 · 20곳 · 경계선 · 번호, 바꾸면 주소에 남는다', async ({ page }) => {

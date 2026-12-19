@@ -218,8 +218,8 @@ export function examplePlace(idx: PlaceIndex): PlaceEntry {
   return idx.list.find((x) => x.kind === 'st' && x.name === '시청') ?? idx.list[0]
 }
 
-/** 칸에서 가장 가까운 역 — 땅 위 거리(m, EPSG:3857 거리 × cos 위도)로 maxM 안에서만 */
-export function nearestStation(idx: PlaceIndex, x: number, y: number, maxM = 1000): { name: string; m: number } | null {
+/** 가장 가까운 역과 땅 위 거리(m, EPSG:3857 거리 × cos 위도) — 같으면 목록 앞쪽 역 */
+function closestStation(idx: PlaceIndex, x: number, y: number): { e: PlaceEntry; m: number } | null {
   const k = Math.cos(Math.atan(Math.sinh(y / 6378137)))
   let best: PlaceEntry | null = null, bd = Infinity
   for (const e of idx.list) {
@@ -230,5 +230,26 @@ export function nearestStation(idx: PlaceIndex, x: number, y: number, maxM = 100
       best = e
     }
   }
-  return best && bd <= maxM ? { name: best.name, m: bd } : null
+  return best ? { e: best, m: bd } : null
+}
+
+/** 칸에서 가장 가까운 역 — 땅 위 거리로 maxM 안에서만 */
+export function nearestStation(idx: PlaceIndex, x: number, y: number, maxM = 1000): { name: string; m: number } | null {
+  const c = closestStation(idx, x, y)
+  return c && c.m <= maxM ? { name: c.e.name, m: c.m } : null
+}
+
+const DIR8 = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'] as const
+
+/** 기준(역)에서 본 그곳(칸)의 8방위 — '남동쪽'. dx · dy는 EPSG:3857 차이(위가 북) */
+export function dirWord(dx: number, dy: number): string {
+  const k = Math.round((Math.atan2(dx, dy) * 4) / Math.PI) // −4 ~ 4, 0 = 북 · 2 = 동
+  return `${DIR8[(k + 8) % 8]}쪽`
+}
+
+/** 가장 가까운 역과 그 역에서 본 칸의 방향 — 같은 동의 칸 여럿을 한 줄씩 가릴 때('망원역 남동쪽 250m', 이 화면 칸 목록).
+ *  같은 동 · 같은 역 · 같은 거리로 똑같이 읽히던 줄이 있었다(12-19 시안: 서교동 두 칸 · 망원역 200m) */
+export function stationFrom(idx: PlaceIndex, x: number, y: number, maxM = 1000): { name: string; m: number; dir: string } | null {
+  const c = closestStation(idx, x, y)
+  return c && c.m <= maxM ? { name: c.e.name, m: c.m, dir: dirWord(x - c.e.x, y - c.e.y) } : null
 }

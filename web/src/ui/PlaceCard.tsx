@@ -23,8 +23,8 @@ interface Props {
   onCheck?: (() => void) | null
   /** 비교함 — 담았나 · 다 찼나(5곳) */
   box?: { boxed: boolean; full: boolean; onBox: () => void } | null
-  /** 비교함에서 연 카드 — 돌아가는 단추의 글자('← 비교함') */
-  back?: string | null
+  /** 비교함 · 이 화면 칸 목록에서 연 카드 — 닫기(✕) 대신 그리로 돌아가는 단추('← 비교함' · '← 목록') */
+  back?: 'box' | 'list' | null
   /** 이 자리에 맞는 업종(거꾸로 찾기) 열기 */
   onFit?: (() => void) | null
   /** 추정 막대의 칸 색 — 지도와 같은 색 */
@@ -132,9 +132,9 @@ export default function PlaceCard({ card, onClose, ctx = null, onFindHere = null
     <section className="card place-card" aria-label="고른 칸">
       {(ctx || back) && (
         <div className="find-ctx">
-          <button className="btn-back" onClick={onClose} aria-label={ctx ? '후보 목록으로' : '비교함으로'}>
+          <button className="btn-back" onClick={onClose} aria-label={ctx ? '후보 목록으로' : back === 'list' ? '칸 목록으로' : '비교함으로'}>
             <IcoLeft size={18} />
-            {ctx ? '목록' : '비교함'}
+            {ctx || back === 'list' ? '목록' : '비교함'}
           </button>
           {ctx && (
             <span className="fc-t" data-testid="find-ctx">

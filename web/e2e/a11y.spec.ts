@@ -40,6 +40,7 @@ async function axeViolations(page: Page): Promise<string[]> {
 const SCREENS: [string, string, (p: Page) => Promise<void>][] = [
   ['처음 화면', '/', async (p) => { await mapReady(p); await expect(p.getByTestId('home')).toBeVisible() }],
   ['동네 보기 (카페)', '/?kind=I21201', async (p) => { await mapReady(p); await expect(p.getByTestId('kind-btn')).toContainText('카페') }],
+  ['이 화면 칸 목록', '/?kind=I21201&list=1', async (p) => { await mapReady(p); await expect(p.getByTestId('list-rows')).toBeVisible() }],
   ['자리 카드', `/?kind=I21201&cell=${c1}`, async (p) => { await mapReady(p); await expect(p.locator('[data-focus="card"]')).toBeVisible() }],
   ['손익 점검', `/?kind=I21201&cell=${c1}&chk=1`, async (p) => { await mapReady(p); await expect(p.getByTestId('check')).toBeVisible() }],
   ['후보 찾기', '/?kind=I21201&mode=find', async (p) => { await mapReady(p); await expect(p.getByTestId('cand-list')).toBeVisible({ timeout: 60_000 }) }],

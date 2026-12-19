@@ -1,4 +1,4 @@
-import { type CSSProperties, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SORT_NM, defaultSort, sortKeys, type SortKey } from './core/candidates'
 import { BE_SKIP, CHECK_DEFAULT, type CheckOver, applyInputs, beFor, isExample, readCheck, rowOf, writeCheck } from './core/check'
 import { makeSide, readCmp } from './core/compare'
@@ -29,6 +29,7 @@ import MapLegend, { type MapLegendSpec } from './ui/MapLegend'
 import FindPanel, { FindKeys, candTipText } from './ui/FindPanel'
 import CellTip, { type TipText } from './ui/CellTip'
 import CheckPanel from './ui/CheckPanel'
+import CellList from './ui/CellList'
 import FitPanel from './ui/FitPanel'
 import Home from './ui/Home'
 import Tour, { TOUR_STEPS } from './ui/Tour'
@@ -76,14 +77,17 @@ function readURL() {
   let kind = q.get('kind')
   if (cmp && kind && !cmp.includes(kind)) cmp = null
   if (cmp && !kind) kind = cmp[0]
-  return { kind, cmp, ind: q.get('ind'), show: parseShow(q.get('show')), cell: q.get('cell'), view: (q.get('view') === 'top' ? 'top' : '3d') as View, protoOn: q.get('proto') === '1', proto, tab, q, pick: pick === 'vs' && !kind ? null : pick, grp }
+  // list=1 = 동네 보기의 이 화면 칸 목록 (ui/CellList) — 업종 견주기 중에는 없다
+  const list = tab === 'map' && !cmp && q.get('list') === '1'
+  return { kind, cmp, ind: q.get('ind'), show: parseShow(q.get('show')), cell: q.get('cell'), view: (q.get('view') === 'top' ? 'top' : '3d') as View, protoOn: q.get('proto') === '1', proto, tab, q, pick: pick === 'vs' && !kind ? null : pick, grp, list }
 }
 
 /** 폰 시트가 쉬는 높이 — 비교함 · 손익 점검 · 맞는 업종은 크게, 동네 보기(칸을 고르기 전 · 업종 견주기 아님)는 지도를 크게 보는
  *  '살짝'(화면 다시 잡기 S05 — 지도 625px), 나머지(처음 화면 · 자리 카드 · 후보 찾기)는 반.
- *  무인 유형의 동네 보기는 반 — 안내(명단 · 가맹점 매출 · 창업비)가 네 줄이라 살짝에서는 단추가 잘린다 */
-function restSheet(tab: Tab, cell: boolean, full: boolean, pair: boolean, kind: string | null): Sheet {
-  return tab === 'box' || full ? 'full' : tab === 'map' && !cell && !pair && !isUn(kind) ? 'peek' : 'half'
+ *  무인 유형의 동네 보기는 반 — 안내(명단 · 가맹점 매출 · 창업비)가 네 줄이라 살짝에서는 단추가 잘린다.
+ *  이 화면 칸 목록을 열어 둔 동네 보기도 반 — 위 반은 지도, 아래 반은 그 지도의 칸 줄 */
+function restSheet(tab: Tab, cell: boolean, full: boolean, pair: boolean, kind: string | null, list = false): Sheet {
+  return tab === 'box' || full ? 'full' : tab === 'map' && !cell && !pair && !isUn(kind) && !list ? 'peek' : 'half'
 }
 
 function useTheme(): Theme {
@@ -134,7 +138,12 @@ export default function App() {
   const [goTo, setGoTo] = useState<{ at: [number, number]; n: number } | null>(null)
   const [tab, setTab] = useState<Tab>(init.tab)
   // 폰 시트 — 쉬는 높이는 restSheet (처음 화면도 반 — 지도를 반 넘게 보인다, 동네 보기는 살짝)
-  const [sheet, setSheet] = useState<Sheet>(restSheet(init.tab, !!init.cell, !!init.cell && (init.q.get('chk') === '1' || init.q.get('fit') === '1'), !!init.cmp, init.kind))
+  const [sheet, setSheet] = useState<Sheet>(restSheet(init.tab, !!init.cell, !!init.cell && (init.q.get('chk') === '1' || init.q.get('fit') === '1'), !!init.cmp, init.kind, init.list))
+  // 이 화면 칸 목록 — 열었나 · 지도 화면 안 칸(MapView onSeen) · 줄에 마우스나 초점이 간 칸(지도에 테두리)
+  const [listing, setListing] = useState(init.list)
+  const [seen, setSeen] = useState<number[] | null>(null)
+  const [ring, setRing] = useState<number | null>(null)
+  const onSeen = useCallback((ids: number[]) => setSeen((s) => (s && s.length === ids.length && s.every((v, k) => v === ids[k]) ? s : ids)), [])
   const [tour, setTour] = useState(0)
   // 지도 위 범례 — 데스크톱의 처음 화면 · 동네 보기는 편 채(단계마다 쉬운 말), 폰과 후보 찾기 · 비교함은 한 줄 막대로 시작한다.
   // 제목 줄을 누른 뒤로는 고른 대로(null = 아직 안 누름)
@@ -145,6 +154,19 @@ export default function App() {
   const sheetRef = useRef<HTMLElement>(null)
   // 시트 · 무대가 그려진 뒤에 잰다 — 처음 받는 것 넷이 다 와야 앱 틀이 선다(받는 중 화면 · 9단계)
   const sheetSize = useSheetSize(narrow, sheetRef, stageRef, !!data && !!kinds)
+  // 폰 — 높이가 다 바뀌고 잰 값(지도 여백)까지 따라온 시트. 이 화면 칸 목록은 시트가 멈춘 뒤에 센다 —
+  // 시트가 오르는 동안 세면 넓은 지도로 센 줄이 섰다가, 여백이 바뀌며 지도가 옮겨 가 곧 다른 줄로 바뀌었다(12-19 시험에서 찾음).
+  // 잰 값이 바뀌지 않는 때(내용이 짧아 높이가 같다)를 위해 1.2초 뒤에는 — 높이 바뀜이 끝났으면 — 멈춘 것으로 본다
+  const [sheetAt, setSheetAt] = useState<Sheet>(sheet)
+  useEffect(() => { setSheetAt(sheet) }, [sheetSize]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const done = () => {
+      if (sheetRef.current?.getAnimations?.().some((a) => a.playState === 'running')) t = window.setTimeout(done, 100)
+      else setSheetAt(sheet)
+    }
+    let t = window.setTimeout(done, 1200)
+    return () => window.clearTimeout(t)
+  }, [sheet])
   // 찾기 칸 — 처음 화면 ③ '이 자리 괜찮을까'를 누르면 찾기 칸으로 가고, 찾은 곳을 고르면 손익 점검까지 연다
   const searchRef = useRef<HTMLInputElement>(null)
   const [q3, setQ3] = useState(false)
@@ -371,6 +393,9 @@ export default function App() {
     setChecking(false)
     setFitting(false)
     setQ3(false)
+    setListing(false)
+    setSeen(null)
+    setRing(null)
     if (t === 'home') setPair(null)
     if (t === 'box') setView('top') // 비교함은 위에서 보기 + 번호 (W7.5 카메라)
     setSheet(sh ?? restSheet(t, false, false, !!pair, k))
@@ -413,9 +438,32 @@ export default function App() {
       setTour(0)
     } else if (tab === 'map' && !pair) {
       if (i != null && sheet === 'peek') setSheet('half')
-      if (i == null) setSheet(restSheet('map', false, false, false, kind))
+      if (i == null) setSheet(restSheet('map', false, false, false, kind, listing))
+    }
+    // 이 화면 칸 목록에서 연 카드를 '← 목록'으로 닫으면 — 그 칸 줄로 초점을 돌려준다(줄이 없으면 목록 제목)
+    if (i == null && listing && selected != null) {
+      const was = selected
+      focusSoon(() => document.querySelector<HTMLElement>(`[data-cell="${was}"]`) ?? document.querySelector<HTMLElement>('[data-focus="list"]'))
     }
     setSelected(i)
+  }
+  // 이 화면 칸 목록 — 열면 폰 시트는 반(위는 지도, 아래는 줄)이고 초점은 목록 제목, 닫으면 [이 화면 칸 목록] 단추로
+  const openList = () => {
+    setListing(true)
+    setRing(null)
+    setSheet('half')
+    focusPanel('list')
+  }
+  const closeList = () => {
+    setListing(false)
+    setSeen(null)
+    setRing(null)
+    setSheet(restSheet('map', false, false, !!pair, kind))
+    focusSoon(() => document.querySelector<HTMLElement>('[data-testid="list-open"]'))
+  }
+  const pickFromList = (i: number) => {
+    onCell(i)
+    focusPanel('card')
   }
   // 업종 고르기 — 하나(머리줄 · 패널) · 둘(첫 화면 ①) · 견줄 업종(동네 보기 '다른 업종과 견주기')
   const onPickOne = (c: string | null) => {
@@ -425,12 +473,15 @@ export default function App() {
       if (c && kind) {
         setPair([kind, c])
         setSheet('half')
+        setListing(false) // 업종 견주기는 안내 칸 자리에 선다 — 칸 목록은 닫는다
+        setSeen(null)
+        setRing(null)
       }
       return
     }
     setKind(c)
     if (tab === 'home') go('map', undefined, c)
-    else if (tab === 'map' && selected == null && !pair) setSheet(restSheet('map', false, false, false, c))
+    else if (tab === 'map' && selected == null && !pair) setSheet(restSheet('map', false, false, false, c, listing))
   }
   const onPickTwo = (a: string, b: string | null) => {
     setPicking(null)
@@ -485,6 +536,7 @@ export default function App() {
     if (tab === 'find') writeFind(q, fs, data.cells.h3)
     else if (tab === 'map' && kinds && show !== pickShow(null, chips)) q.set('show', show)
     if (tab === 'map' && pair) q.set('cmp', pair.join('_'))
+    if (tab === 'map' && listing && !pair) q.set('list', '1')
     writeBox(q, box, data.cells.h3)
     if (tab === 'box') q.set('mode', 'box')
     if (selected != null) q.set('cell', data.cells.h3[selected])
@@ -509,7 +561,7 @@ export default function App() {
     if (tab === 'map' && !q.toString()) q.set('mode', 'map')
     const s = q.toString()
     const url = s ? `?${s}` : location.pathname
-    const screen = `${tab}|${selected != null ? 'cell' : ''}|${selected != null && checking ? 'chk' : ''}|${selected != null && fitting && !checking ? 'fit' : ''}|${picking ? 'pick' : ''}`
+    const screen = `${tab}|${selected != null ? 'cell' : ''}|${selected != null && checking ? 'chk' : ''}|${selected != null && fitting && !checking ? 'fit' : ''}|${picking ? 'pick' : ''}|${tab === 'map' && listing && !pair ? 'list' : ''}`
     if (waitBack.current) return // 창을 닫으며 뒤로 가는 중 — popstate가 오면 다시 쓴다
     // 업종 고르기 창은 열 때만 기록을 남긴다. 고르거나 닫으면 — 창을 열기 전 화면 그대로면 그 기록으로 돌아가 주소만 고치고,
     // 화면이 바뀌었으면(첫 화면에서 골라 동네 보기로) 창의 기록을 덮어쓴다. 어느 쪽이든 뒤로 가도 창이 다시 뜨지 않는다
@@ -529,7 +581,7 @@ export default function App() {
     lastPick.current = !!picking
     if (push) history.pushState(null, '', url)
     else history.replaceState(null, '', url)
-  }, [data, kind, kinds, show, chips, selected, view, proto, init.protoOn, tab, fs, checking, fitting, ci, bei, pair, box, picking, pickGroup, histTick])
+  }, [data, kind, kinds, show, chips, selected, view, proto, init.protoOn, tab, fs, checking, fitting, ci, bei, pair, box, picking, pickGroup, listing, histTick])
 
   // 뒤로 · 앞으로 — 주소에서 상태를 다시 읽는다 (업종 고르기 창 · 예시로 보기는 닫는다)
   useEffect(() => {
@@ -564,7 +616,10 @@ export default function App() {
       setBei(u.q.get('bei'))
       setFs(readFind(u.q, look))
       setBox(readBox(u.q.get('box'), look))
-      setSheet(restSheet(u.tab, c >= 0, chk || (u.q.get('fit') === '1' && c >= 0), !!u.cmp, u.kind))
+      setListing(u.list)
+      setRing(null)
+      if (!u.list) setSeen(null)
+      setSheet(restSheet(u.tab, c >= 0, chk || (u.q.get('fit') === '1' && c >= 0), !!u.cmp, u.kind, u.list))
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -586,6 +641,10 @@ export default function App() {
   if (!data || !kinds) return <LoadingView prog={prog} cells={data?.cells.h3.length ?? null} narrow={narrow} placeholder={ADDR_ON ? '주소 · 동네 · 역 · 업종 찾기' : '동네 · 역 · 업종 찾기'} />
 
   const pickerOpen = !!picking && !!kinds
+  // 이 화면 칸 목록이 보이는 동안만 지도가 화면 안 칸을 센다 — 폰에서 시트를 크게 펴 읽는 동안은 지도가 가려 줄을 그대로 두고,
+  // 시트 높이가 바뀌는 중에도 기다린다(sheetAt)
+  const listOn = tab === 'map' && listing && !pair
+  const listShown = listOn && selected == null
   // 건너뛰기 단추 — 찾기 칸, 폰 후보 찾기라 찾기 칸 자리에 조건 띠가 섰으면 그 띠의 첫 단추
   const skipToSearch = () => {
     const to = searchRef.current ?? document.querySelector<HTMLElement>('.topbar button') ?? sheetRef.current?.querySelector<HTMLElement>('button, a[href], input')
@@ -664,6 +723,8 @@ export default function App() {
           bottom={sheetSize?.sheet ?? null}
           panelW={panelW}
           top={mapTop}
+          onSeen={listShown && !(narrow && (sheet === 'full' || sheetAt !== sheet)) ? onSeen : null}
+          ring={listShown ? ring : null}
         />
         </Suspense>
         </MapBoundary>
@@ -722,6 +783,10 @@ export default function App() {
           theme={theme}
           ctx={ctx}
           onVs={kindRow && kinds ? () => setPicking('vs') : null}
+          list={listOn ? (
+            <CellList data={data} layer={layer} kindNm={kindRow?.nm ?? null} seen={seen} theme={theme} onPick={pickFromList} onRing={setRing} onClose={closeList} />
+          ) : null}
+          onList={tab === 'map' && layer ? openList : null}
           cmp={tab !== 'map' || !pair ? null : sides && be && kinds ? (
             <ComparePanel
               a={sides[0]}

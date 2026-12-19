@@ -15,5 +15,5 @@ export function focusSoon(find: () => HTMLElement | null, wait = 6000): void {
   requestAnimationFrame(step)
 }
 
-/** 패널의 제목 — 자리 카드 · 손익 점검 · 이 자리에 맞는 업종 (h2 data-focus) */
-export const focusPanel = (k: 'card' | 'check' | 'fit') => focusSoon(() => document.querySelector<HTMLElement>(`[data-focus="${k}"]`))
+/** 패널의 제목 — 자리 카드 · 손익 점검 · 이 자리에 맞는 업종 · 이 화면 칸 목록 (h2 data-focus) */
+export const focusPanel = (k: 'card' | 'check' | 'fit' | 'list') => focusSoon(() => document.querySelector<HTMLElement>(`[data-focus="${k}"]`))

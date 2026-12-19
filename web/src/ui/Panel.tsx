@@ -6,6 +6,7 @@ import type { Show } from '../core/layers'
 import { josa } from '../core/format'
 import { scoreLines, tenOf } from '../core/score'
 import Fold from './Fold'
+import { IcoList } from './icons'
 import PlaceCard from './PlaceCard'
 import { type Sheet, useSheetDrag } from './useSheetDrag'
 import type { Theme } from '../map/palette'
@@ -50,6 +51,10 @@ interface Props {
   /** 견주는 동안 자리 카드 위에 서는 [A 지도 | B 지도] (견주기 화면에서는 ComparePanel 안에 있다) */
   seg?: ReactNode
   onVs: (() => void) | null
+  /** 동네 보기 — 이 화면 칸 목록(ui/CellList). 열려 있으면 안내 칸 자리에 서고, 줄에서 연 카드는 ✕ 대신 '← 목록' */
+  list: ReactNode | null
+  /** 안내 칸의 [이 화면 칸 목록] — 지도에 칠한 것이 있을 때 */
+  onList: (() => void) | null
   /** 비교함 — 화면 · 카드의 담기 단추 */
   box: ReactNode
   boxBtn: { boxed: boolean; full: boolean; onBox: () => void } | null
@@ -92,7 +97,7 @@ function ScoreNote({ lines, sum }: { lines: ScoreLine[]; sum: string | null }) {
   )
 }
 
-export default function Panel({ data, industry, kind, unIntro, card, show, selected, onClear, tab, home, find, ctx, onFindHere, onCheck, check, fit, onFit, cmp, seg = null, onVs, box, boxBtn, width, sheet, onSheet, narrow, head = null, asideRef, theme = 'light' }: Props) {
+export default function Panel({ data, industry, kind, unIntro, card, show, selected, onClear, tab, home, find, ctx, onFindHere, onCheck, check, fit, onFit, cmp, seg = null, onVs, list, onList, box, boxBtn, width, sheet, onSheet, narrow, head = null, asideRef, theme = 'light' }: Props) {
   const sel = selected != null
   const bodyRef = useRef<HTMLDivElement>(null)
   // 이 지도, 얼마나 맞나요? — 매출 수준을 칠할 때만. 동네 보기에서 열면 폰 시트를 반으로 올려 내용이 보이게
@@ -105,12 +110,14 @@ export default function Panel({ data, industry, kind, unIntro, card, show, selec
   }
   const drag = useSheetDrag(narrow, asideRef, bodyRef, sheet, onSheet)
   const cardView = check ?? fit ?? (card ? (
-    <PlaceCard card={card} onClose={onClear} ctx={tab === 'find' ? ctx : null} onFindHere={tab === 'map' ? onFindHere : null} onCheck={onCheck} onFit={onFit} box={boxBtn} back={tab === 'box' ? '← 비교함' : null} theme={theme} />
+    <PlaceCard card={card} onClose={onClear} ctx={tab === 'find' ? ctx : null} onFindHere={tab === 'map' ? onFindHere : null} onCheck={onCheck} onFit={onFit} box={boxBtn} back={tab === 'box' ? 'box' : tab === 'map' && list ? 'list' : null} theme={theme} />
   ) : (
     <section className="card" aria-busy="true"><p className="hint">자리 카드를 불러오는 중…</p></section>
   ))
+  // 이 화면 칸 목록이 선 시트 — 폰에서는 높이를 내용과 떼어 둔다(styles.css .panel-list)
+  const listView = tab === 'map' && !sel && !cmp && !!list
   return (
-    <aside ref={asideRef} className={`panel sheet-${sheet}${tab === 'box' ? ' panel-box' : ''}`} style={{ '--pw': `${width}px` } as CSSProperties}>
+    <aside ref={asideRef} className={`panel sheet-${sheet}${tab === 'box' ? ' panel-box' : ''}${listView ? ' panel-list' : ''}`} style={{ '--pw': `${width}px` } as CSSProperties}>
       {/* 폰에서만 보인다 — 끌어서 높이를 바꾸고, 누를 때마다 크게 → 지도 크게(살짝) → 반 */}
       <button
         className="sheet-handle"
@@ -126,7 +133,10 @@ export default function Panel({ data, industry, kind, unIntro, card, show, selec
       </button>
       {head && <div className="panel-head">{head}</div>}
       <div className="panel-body" ref={bodyRef}>
-      {tab === 'home' ? home : tab === 'find' ? (sel ? cardView : find) : tab === 'box' ? (sel ? cardView : box) : (
+      {tab === 'home' ? home : tab === 'find' ? (sel ? cardView : find) : tab === 'box' ? (sel ? cardView : box) : listView ? (
+      // 이 화면 칸 목록 — 지도를 옮길 때마다 줄이 바뀌어 알림 영역(aria-live) 밖에 둔다. 화면 낭독기가 바뀐 줄을 다 읽어 내리지 않게
+      <div className="tab-body">{list}</div>
+      ) : (
       <div className="tab-body" aria-live="polite">
       {!sel && cmp}
       {!sel && !cmp && (
@@ -150,8 +160,10 @@ export default function Panel({ data, industry, kind, unIntro, card, show, selec
             </p>
           )}
           {show === 'pot' && industry?.note && <p className="caution" data-testid="ind-note">{industry.note}</p>}
-          {((kind && onVs) || score.length > 0) && (
+          {(onList || (kind && onVs) || score.length > 0) && (
             <div className="intro-acts">
+              {/* 이 화면 칸 목록 — 지도 값을 글로도(W7.3). 폰 '살짝' 시트에서는 '이 지도, 얼마나 맞나요?'가 둘째 줄로 내려간다 */}
+              {onList && <button className="btn2" onClick={onList} data-testid="list-open"><IcoList size={18} />이 화면 칸 목록</button>}
               {kind && onVs && <button className="btn2 vs-btn" onClick={onVs} data-testid="vs-open">{unIntro ? '다른 무인 유형과 견주기' : '다른 업종과 견주기'}</button>}
               {score.length > 0 && (
                 <button className="btn-quiet" onClick={toggleScore} aria-expanded={scoreOpen} aria-controls="score-body" data-testid="score-open">

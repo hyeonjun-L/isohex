@@ -48,6 +48,10 @@ export interface Layer {
   legend: LegendSpec
   /** 칸 하나의 값을 한 마디로 — 데스크톱 지도에서 칸에 마우스를 올리면 뜨는 말풍선(ui/CellTip, 화면 다시 잡기 W01 ⑥) */
   cellText: (i: number) => string
+  /** 칸 값 — 이 화면 칸 목록(core/cellList)이 이 값으로 줄을 세운다. 칠하지 않는 칸(−1)은 null */
+  value: (i: number) => number | null
+  /** 칸 값 짧게 — 목록 줄 오른쪽('40% 높음' · '126곳' · '12.3만 원'). 칠하지 않는 칸은 범례의 짧은 이름 */
+  valueText: (i: number) => string
 }
 
 /** 주소의 show 값 — 모르는 값이면 null */
@@ -106,6 +110,11 @@ export function potLayer(values: readonly (number | null)[], nm: string): Layer 
       const p = toPct(values[i])
       return p == null ? `${nm} 매출 수준 추정 안 함` : `${nm} 매출 수준 ${levelText(p)} (추정)`
     },
+    value: (i) => toPct(values[i]),
+    valueText: (i) => {
+      const p = toPct(values[i])
+      return p == null ? '추정 안 함' : levelText(p)
+    },
     legend: {
       title: `${nm} 매출 수준(추정) — 서울 이 업종 평균 상권 대비`,
       sub: null,
@@ -122,6 +131,8 @@ export function storeLayer(n300: readonly number[]): Layer {
     show: 'store',
     classes: Int8Array.from(n300, storeClass),
     cellText: (i) => `반경 300m 가게 ${comma(n300[i])}곳`,
+    value: (i) => n300[i],
+    valueText: (i) => `${comma(n300[i])}곳`,
     legend: { title: '가게가 모인 정도 — 반경 300m 가게 수', sub: null, items: STORE_LABELS.map((label, c) => ({ label, c })), none: null, ticks: unitTicks(STORE_BREAKS, '곳') },
   }
 }
@@ -183,6 +194,8 @@ function countLayer(show: 'same' | 'entry' | 'unm', vals: ArrayLike<number>, bre
     classes,
     legend: { title, sub, items: labels.map((label, j) => ({ label, c: col[j] })), none: null, ticks: unitTicks([1, ...breaks], '곳') },
     cellText: (i) => text(vals[i]),
+    value: (i) => vals[i],
+    valueText: (i) => `${comma(vals[i])}곳`,
   }
 }
 
@@ -234,6 +247,14 @@ export function rentLayer(cell: readonly number[], rents: readonly { n?: string;
       if (v == null) return '1층 임대료 — 조사 상권 밖'
       const at = rents[r].n ? `, ${rents[r].n} 상권` : ''
       return `1층 임대료 ${perPy(v).toFixed(1)}만 원 (3.3㎡당${at})`
+    },
+    value: (i) => {
+      const r = cell[i], v = r >= 0 ? rents[r]?.v['대표1층'] : null
+      return v == null ? null : perPy(v)
+    },
+    valueText: (i) => {
+      const r = cell[i], v = r >= 0 ? rents[r]?.v['대표1층'] : null
+      return v == null ? '조사 상권 밖' : `${perPy(v).toFixed(1)}만 원`
     },
     legend: {
       title: '1층 임대료 — 3.3㎡(1평)당 한 달',

@@ -64,6 +64,10 @@ interface Props {
   panelW?: number
   /** 지도 위쪽을 덮는 칩 줄 · 범례의 높이(px) — 고른 칸 · 맞춰 보는 범위가 그 아래에 오게 (App의 mapTop) */
   top?: number
+  /** 이 화면 칸 목록 — 있으면 지도가 멈출 때마다 패널 · 시트 · 칩 줄에 가리지 않는 곳에 중심이 든 칸을 알린다(칸 번호 오름차순) */
+  onSeen?: ((ids: number[]) => void) | null
+  /** 이 화면 칸 목록에서 마우스 · 초점이 간 칸 — 마우스를 올린 칸과 같은 테두리 */
+  ring?: number | null
 }
 
 type Cam = { center: [number, number]; zoom: number; pitch: number; bearing: number }
@@ -265,7 +269,30 @@ function focusCell(map: MLMap, h3: string, first: boolean) {
   if (!inside) map.easeTo({ center: [lng, lat], duration: reducedMotion() ? 0 : 600 })
 }
 
-export default function MapView({ data, classes, mode, hatch, theme, view, selected, onSelect, proto = PROTO_DEFAULT, goTo = null, fade = null, find = null, hl = null, picking = false, onPick, bottom = null, onView, panelW = 400, top = 12 }: Props) {
+/** 칸 중심 경위도 — 이 화면 칸 목록이 처음 열릴 때 한 번 */
+function lngLats(h3: readonly string[]): { lng: Float64Array; lat: Float64Array } {
+  const lng = new Float64Array(h3.length), lat = new Float64Array(h3.length)
+  for (let i = 0; i < h3.length; i++) [lat[i], lng[i]] = cellToLatLng(h3[i])
+  return { lng, lat }
+}
+
+/** 화면 안 칸 — 중심이 지도 여백(패널 · 시트 · 칩 줄에 가리지 않는 곳, viewPadding) 안에 그려지는 칸. 기울인 지도도 화면 좌표로 잰다 */
+function seenCells(map: MLMap, c: { lng: Float64Array; lat: Float64Array }): number[] {
+  const { top = 0, right = 0, bottom = 0, left = 0 } = map.getPadding()
+  const { clientWidth: w, clientHeight: h } = map.getContainer()
+  const b = map.getBounds() // 보이는 땅을 다 덮는 경위도 상자 — 이 밖은 그려 보지 않아도 된다
+  const W = b.getWest(), E = b.getEast(), S = b.getSouth(), N = b.getNorth()
+  const out: number[] = []
+  for (let i = 0; i < c.lng.length; i++) {
+    const lng = c.lng[i], lat = c.lat[i]
+    if (lng < W || lng > E || lat < S || lat > N) continue
+    const p = map.project([lng, lat])
+    if (p.x >= left && p.x <= w - right && p.y >= top && p.y <= h - bottom) out.push(i)
+  }
+  return out
+}
+
+export default function MapView({ data, classes, mode, hatch, theme, view, selected, onSelect, proto = PROTO_DEFAULT, goTo = null, fade = null, find = null, hl = null, picking = false, onPick, bottom = null, onView, panelW = 400, top = 12, onSeen = null, ring = null }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MLMap | null>(null)
   const camRef = useRef<Cam | null>(null) // 테마가 바뀌어 지도를 다시 만들 때 보던 자리를 잇는다
@@ -286,8 +313,19 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
   viewRef.current = view
   const [gen, setGen] = useState(0) // 지도를 새로 만들 때마다 — 표시(마커)를 다시 붙인다
   const marks = useRef<{ cands: Marker[]; base: Marker | null }>({ cands: [], base: null })
-  const look = useRef({ proto, classes, mode, hatch, selected, find }) // 건물 층이 늦게 붙을 때 · 지도를 다시 만들 때 지금 설정을 읽는다
-  look.current = { proto, classes, mode, hatch, selected, find }
+  const look = useRef({ proto, classes, mode, hatch, selected, find, ring }) // 건물 층이 늦게 붙을 때 · 지도를 다시 만들 때 지금 설정을 읽는다
+  look.current = { proto, classes, mode, hatch, selected, find, ring }
+  // 이 화면 칸 목록 — 알릴 곳과 칸 중심(처음 셀 때 만든다)
+  const seenRef = useRef(onSeen)
+  seenRef.current = onSeen
+  const centers = useRef<{ h3: readonly string[]; lng: Float64Array; lat: Float64Array } | null>(null)
+  const tellSeen = useRef<() => void>(() => {})
+  tellSeen.current = () => {
+    const map = mapRef.current, f = seenRef.current
+    if (!map || !f || !map.getSource('cells')) return
+    if (centers.current?.h3 !== data.cells.h3) centers.current = { h3: data.cells.h3, ...lngLats(data.cells.h3) }
+    f(seenCells(map, centers.current))
+  }
 
   // 지도 만들기 — 테마가 바뀌면 다시 만든다
   useEffect(() => {
@@ -312,9 +350,12 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
     map.setMaxBounds([[126.45, 37.25], [127.5, 37.85]])
     mapRef.current = map
 
+    // 이 화면 칸 목록 — 지도가 멈추면(끌기 · 확대 · 시트 높이에 따른 여백 맞추기 모두) 다음 프레임에 한 번 센다
+    let seenRaf = 0
     map.on('moveend', () => {
       const c = map.getCenter()
       camRef.current = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
+      if (seenRef.current && !seenRaf) seenRaf = requestAnimationFrame(() => { seenRaf = 0; tellSeen.current() })
     })
 
     map.on('load', () => {
@@ -395,6 +436,10 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
       map.addSource('hov', { type: 'geojson', data: EMPTY_FC })
       map.addLayer({ id: 'cells-hov-halo', type: 'line', source: 'hov', layout: { 'line-join': 'round' }, paint: { 'line-color': theme === 'dark' ? '#1b1d21' : '#ffffff', 'line-width': 6 } })
       map.addLayer({ id: 'cells-hov', type: 'line', source: 'hov', layout: { 'line-join': 'round' }, paint: { 'line-color': B.select, 'line-width': 2 } })
+      // 이 화면 칸 목록에서 마우스 · 초점이 간 칸 — 마우스를 올린 칸과 같은 테두리. 폰 · 키보드에서도 그린다
+      map.addSource('ring', { type: 'geojson', data: selFeature(data.cells.h3, look.current.ring) })
+      map.addLayer({ id: 'cells-ring-halo', type: 'line', source: 'ring', layout: { 'line-join': 'round' }, paint: { 'line-color': theme === 'dark' ? '#1b1d21' : '#ffffff', 'line-width': 6 } })
+      map.addLayer({ id: 'cells-ring', type: 'line', source: 'ring', layout: { 'line-join': 'round' }, paint: { 'line-color': B.select, 'line-width': 2 } })
       // 3D 건물 — 줌 14부터(폰 15), 반투명, 고른 칸 테두리 아래 (W7.5). 기본은 바닥 칸 색으로 물들인다(11-02 정함 — PROTO_DEFAULT). 높이 h(m)는 pipeline/bldg_tiles.py가 넣었다
       void loadBldgMeta().then((m) => {
         if (!m || !alive) return
@@ -462,6 +507,7 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
     })
     return () => {
       alive = false
+      cancelAnimationFrame(seenRaf)
       prevSel.current = null
       setHover(null)
       map.remove()
@@ -555,6 +601,20 @@ export default function MapView({ data, classes, mode, hatch, theme, view, selec
       e.classList.toggle('hl', i === hl)
     }
   }, [selected, hl, find, gen])
+
+  // 이 화면 칸 목록 — 줄에 마우스 · 초점이 간 칸의 테두리
+  useEffect(() => {
+    ;(mapRef.current?.getSource('ring') as GeoJSONSource | undefined)?.setData(selFeature(data.cells.h3, ring))
+  }, [ring, gen, data])
+
+  // 이 화면 칸 목록을 열 때(또는 폰 시트를 크게 폈다가 내릴 때) — 지도가 움직이기를 기다리지 않고 한 번 센다.
+  // 다음 프레임에 — 같은 때 바뀐 지도 여백(아래 효과)이 먼저 들어간 화면으로 세게. 폰에서 시트 높이가 다 바뀔 때까지는 App이 onSeen을 주지 않는다
+  const seenOn = !!onSeen
+  useEffect(() => {
+    if (!seenOn) return
+    const r = requestAnimationFrame(() => tellSeen.current())
+    return () => cancelAnimationFrame(r)
+  }, [seenOn, gen])
 
   // 폰 아래 시트 높이 · 위 칩 줄 높이 · 데스크톱 패널 너비가 바뀌면 지도 여백도
   useEffect(() => {
