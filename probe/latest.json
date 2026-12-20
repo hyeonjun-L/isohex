@@ -1,6 +1,6 @@
 {
- "checked_utc": "2026-12-13T21:20:11Z",
- "checked_kst": "2026-12-14 06:20 KST",
+ "checked_utc": "2026-12-20T21:18:49Z",
+ "checked_kst": "2026-12-21 06:18 KST",
  "where": "GitHub Actions (Linux/X64)",
  "results": [
   {
@@ -13,7 +13,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25353,
+   "ms": 25299,
    "state": "down",
    "version": {}
   },
@@ -27,7 +27,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25027,
+   "ms": 25383,
    "state": "down",
    "version": {}
   },
@@ -41,7 +41,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25027,
+   "ms": 25376,
    "state": "down",
    "version": {}
   },
@@ -55,7 +55,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25025,
+   "ms": 25465,
    "state": "down",
    "version": {}
   },
@@ -69,7 +69,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25169,
+   "ms": 25382,
    "state": "down",
    "version": {}
   },
@@ -85,7 +85,7 @@
    "headers": {
     "content-type": "text/html;charset=UTF-8"
    },
-   "ms": 1440,
+   "ms": 2376,
    "state": "ok",
    "version": {}
   },
@@ -99,13 +99,12 @@
    "status": 200,
    "final_url": "https://datafile.seoul.go.kr/",
    "headers": {
-    "last-modified": "Thu, 26 Mar 2026 05:32:33 GMT",
-    "etag": "\"7aa-64de6b62061b8\"",
+    "last-modified": "Thu, 26 Mar 2026 04:46:45 GMT",
+    "etag": "\"7aa-64de61254ddd8\"",
     "content-length": "1962",
-    "content-type": "text/html",
-    "server": "Apache"
+    "content-type": "text/html"
    },
-   "ms": 571,
+   "ms": 1376,
    "state": "ok",
    "version": {}
   },
@@ -122,7 +121,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 673,
+   "ms": 1472,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -146,7 +145,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 2506,
+   "ms": 3299,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -170,7 +169,7 @@
     "content-length": "236",
     "content-type": "text/html; charset=utf-8"
    },
-   "ms": 645,
+   "ms": 1635,
    "state": "ok",
    "version": {}
   },
@@ -182,11 +181,11 @@
    "url": "https://www.reb.or.kr/r-one/",
    "method": "GET",
    "status": 200,
-   "final_url": "https://www.reb.or.kr/r-one/portal/main/indexPage.do;jsessionid=8FFE356A25F4E9FFF9F448FA21333898",
+   "final_url": "https://www.reb.or.kr/r-one/portal/main/indexPage.do;jsessionid=4F3ABDE201ACB0A9853D05EEA6788C28",
    "headers": {
     "content-type": "text/html;charset=UTF-8"
    },
-   "ms": 4572,
+   "ms": 4795,
    "state": "ok",
    "version": {}
   },
@@ -200,7 +199,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25465,
+   "ms": 25533,
    "state": "down",
    "version": {}
   },
@@ -214,7 +213,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25297,
+   "ms": 25373,
    "state": "down",
    "version": {}
   },
@@ -231,7 +230,7 @@
     "content-length": "15",
     "content-type": "text/plain"
    },
-   "ms": 608,
+   "ms": 903,
    "state": "error5xx",
    "version": {}
   },
@@ -242,14 +241,11 @@
    "kind": "page",
    "url": "https://www.vworld.kr/",
    "method": "GET",
-   "status": 502,
-   "final_url": "https://www.vworld.kr/",
-   "headers": {
-    "content-length": "15",
-    "content-type": "text/plain"
-   },
-   "ms": 581,
-   "state": "error5xx",
+   "status": null,
+   "error": "RemoteDisconnected: Remote end closed connection without response",
+   "tls_error": false,
+   "ms": 968,
+   "state": "down",
    "version": {}
   },
   {
@@ -259,12 +255,21 @@
    "kind": "file",
    "url": "https://download.geofabrik.de/asia/south-korea-latest.osm.pbf",
    "method": "HEAD",
-   "status": null,
-   "error": "OSError: [Errno 101] Network is unreachable",
-   "tls_error": false,
-   "ms": 839,
-   "state": "down",
-   "version": {}
+   "status": 200,
+   "final_url": "https://download.geofabrik.de/asia/south-korea/south-korea-261219.osm.pbf",
+   "headers": {
+    "last-modified": "Sun, 20 Dec 2026 00:05:53 GMT",
+    "etag": "\"118d92fb-66305812dbc27\"",
+    "content-length": "294490875",
+    "content-type": "application/octet-stream",
+    "server": "Apache"
+   },
+   "ms": 1359,
+   "state": "ok",
+   "version": {
+    "last-modified": "Sun, 20 Dec 2026 00:05:53 GMT",
+    "content-length": "294490875"
+   }
   },
   {
    "id": "ftc-franchise",
@@ -276,7 +281,7 @@
    "status": null,
    "error": "TimeoutError: timed out",
    "tls_error": false,
-   "ms": 25166,
+   "ms": 25207,
    "state": "down",
    "version": {}
   }
