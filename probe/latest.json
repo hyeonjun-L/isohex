@@ -1,6 +1,6 @@
 {
- "checked_utc": "2026-12-27T21:19:07Z",
- "checked_kst": "2026-12-28 06:19 KST",
+ "checked_utc": "2026-12-28T02:27:52Z",
+ "checked_kst": "2026-12-28 11:27 KST",
  "where": "GitHub Actions (Linux/X64)",
  "results": [
   {
@@ -10,12 +10,19 @@
    "kind": "datagokr",
    "url": "https://www.data.go.kr/catalog/15083033/fileData.json",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25219,
-   "state": "down",
-   "version": {}
+   "status": 200,
+   "final_url": "https://www.data.go.kr/catalog/15083033/fileData.json",
+   "headers": {
+    "content-type": "text/html;charset=UTF-8",
+    "server": "Apache"
+   },
+   "ms": 610,
+   "state": "ok",
+   "version": {
+    "name": "소상공인시장진흥공단_상가(상권)정보",
+    "alternateName": "소상공인시장진흥공단_상가(상권)정보_20260930",
+    "dateModified": "2026-10-30"
+   }
   },
   {
    "id": "datagokr-sgis-grid",
@@ -24,12 +31,19 @@
    "kind": "datagokr",
    "url": "https://www.data.go.kr/catalog/15141768/fileData.json",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25024,
-   "state": "down",
-   "version": {}
+   "status": 200,
+   "final_url": "https://www.data.go.kr/catalog/15141768/fileData.json",
+   "headers": {
+    "content-type": "text/html;charset=UTF-8",
+    "server": "Apache"
+   },
+   "ms": 615,
+   "state": "ok",
+   "version": {
+    "name": "국가데이터처_SGIS 격자 통계 및 경계",
+    "alternateName": "국가데이터처_SGIS 격자 통계 및 경계_20250630",
+    "dateModified": "2026-07-23"
+   }
   },
   {
    "id": "datagokr-bldg-daily",
@@ -38,12 +52,19 @@
    "kind": "datagokr",
    "url": "https://www.data.go.kr/catalog/15052097/fileData.json",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25016,
-   "state": "down",
-   "version": {}
+   "status": 200,
+   "final_url": "https://www.data.go.kr/catalog/15052097/fileData.json",
+   "headers": {
+    "content-type": "text/html;charset=UTF-8",
+    "server": "Apache"
+   },
+   "ms": 485,
+   "state": "ok",
+   "version": {
+    "name": "국토교통부_일별GIS건물통합정보",
+    "alternateName": "국토교통부_일별GIS건물통합정보_20240715",
+    "dateModified": "2025-09-08"
+   }
   },
   {
    "id": "datagokr-bldg",
@@ -52,12 +73,19 @@
    "kind": "datagokr",
    "url": "https://www.data.go.kr/catalog/15083092/fileData.json",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25011,
-   "state": "down",
-   "version": {}
+   "status": 200,
+   "final_url": "https://www.data.go.kr/catalog/15083092/fileData.json",
+   "headers": {
+    "content-type": "text/html;charset=UTF-8",
+    "server": "Apache"
+   },
+   "ms": 482,
+   "state": "ok",
+   "version": {
+    "name": "국토교통부_GIS건물통합정보",
+    "alternateName": "국토교통부_GIS건물통합정보_20260809",
+    "dateModified": "2026-08-31"
+   }
   },
   {
    "id": "datagokr-api",
@@ -66,11 +94,14 @@
    "kind": "page",
    "url": "https://apis.data.go.kr/",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25286,
-   "state": "down",
+   "status": 400,
+   "final_url": "https://apis.data.go.kr/",
+   "headers": {
+    "content-length": "292",
+    "content-type": "application/xml"
+   },
+   "ms": 627,
+   "state": "answer",
    "version": {}
   },
   {
@@ -85,7 +116,7 @@
    "headers": {
     "content-type": "text/html;charset=UTF-8"
    },
-   "ms": 1604,
+   "ms": 2192,
    "state": "ok",
    "version": {}
   },
@@ -104,7 +135,7 @@
     "content-length": "1962",
     "content-type": "text/html"
    },
-   "ms": 795,
+   "ms": 1277,
    "state": "ok",
    "version": {}
   },
@@ -121,7 +152,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 648,
+   "ms": 1538,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -145,7 +176,7 @@
     "content-type": "application/json;charset=UTF-8",
     "server": "UNKNOWN"
    },
-   "ms": 2445,
+   "ms": 4256,
    "state": "ok",
    "version": {
     "code": "INFO-000",
@@ -169,7 +200,7 @@
     "content-length": "236",
     "content-type": "text/html; charset=utf-8"
    },
-   "ms": 735,
+   "ms": 1138,
    "state": "ok",
    "version": {}
   },
@@ -181,11 +212,11 @@
    "url": "https://www.reb.or.kr/r-one/",
    "method": "GET",
    "status": 200,
-   "final_url": "https://www.reb.or.kr/r-one/portal/main/indexPage.do;jsessionid=89ECA52143AD3CB88DF747B5A1975F26",
+   "final_url": "https://www.reb.or.kr/r-one/portal/main/indexPage.do;jsessionid=0745F1265DDE5B86B1F2D4EEEBB2C0BE",
    "headers": {
     "content-type": "text/html;charset=UTF-8"
    },
-   "ms": 4408,
+   "ms": 4343,
    "state": "ok",
    "version": {}
   },
@@ -196,11 +227,15 @@
    "kind": "page",
    "url": "https://sgis.kostat.go.kr/",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25428,
-   "state": "down",
+   "status": 200,
+   "final_url": "https://sgis.mods.go.kr/",
+   "headers": {
+    "last-modified": "Thu, 21 May 2026 04:41:36 GMT",
+    "content-length": "409",
+    "content-type": "text/html; charset=UTF-8"
+   },
+   "ms": 2097,
+   "state": "ok",
    "version": {}
   },
   {
@@ -210,11 +245,15 @@
    "kind": "page",
    "url": "https://sgis.mods.go.kr/",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25270,
-   "state": "down",
+   "status": 200,
+   "final_url": "https://sgis.mods.go.kr/",
+   "headers": {
+    "last-modified": "Thu, 21 May 2026 04:41:36 GMT",
+    "content-length": "409",
+    "content-type": "text/html; charset=UTF-8"
+   },
+   "ms": 872,
+   "state": "ok",
    "version": {}
   },
   {
@@ -227,7 +266,7 @@
    "status": null,
    "error": "RemoteDisconnected: Remote end closed connection without response",
    "tls_error": false,
-   "ms": 710,
+   "ms": 1431,
    "state": "down",
    "version": {}
   },
@@ -244,7 +283,7 @@
     "content-length": "15",
     "content-type": "text/plain"
    },
-   "ms": 761,
+   "ms": 831,
    "state": "error5xx",
    "version": {}
   },
@@ -255,12 +294,21 @@
    "kind": "file",
    "url": "https://download.geofabrik.de/asia/south-korea-latest.osm.pbf",
    "method": "HEAD",
-   "status": null,
-   "error": "OSError: [Errno 101] Network is unreachable",
-   "tls_error": false,
-   "ms": 1256,
-   "state": "down",
-   "version": {}
+   "status": 200,
+   "final_url": "https://download.geofabrik.de/asia/south-korea/south-korea-261227.osm.pbf",
+   "headers": {
+    "last-modified": "Mon, 28 Dec 2026 00:15:05 GMT",
+    "etag": "\"11ae1b06-663a690d01ca2\"",
+    "content-length": "296622854",
+    "content-type": "application/octet-stream",
+    "server": "Apache"
+   },
+   "ms": 1756,
+   "state": "ok",
+   "version": {
+    "last-modified": "Mon, 28 Dec 2026 00:15:05 GMT",
+    "content-length": "296622854"
+   }
   },
   {
    "id": "ftc-franchise",
@@ -269,11 +317,15 @@
    "kind": "page",
    "url": "https://franchise.ftc.go.kr/",
    "method": "GET",
-   "status": null,
-   "error": "TimeoutError: timed out",
-   "tls_error": false,
-   "ms": 25161,
-   "state": "down",
+   "status": 200,
+   "final_url": "https://franchise.ftc.go.kr/",
+   "headers": {
+    "content-length": "82",
+    "content-type": "text/html;charset=utf-8",
+    "server": "Apache"
+   },
+   "ms": 634,
+   "state": "ok",
    "version": {}
   }
  ]
