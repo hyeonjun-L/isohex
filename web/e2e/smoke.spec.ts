@@ -702,6 +702,77 @@ test('이 화면 칸 목록 — 지도에 보이는 칸을 값 순으로, 줄에
   if (narrow) await expect(panel).toHaveClass(/sheet-peek/)
 })
 
+test('이 화면 칸 목록 — 화면이 드문드문 그려지는 폰에서도 시트가 다 오른 뒤에 한 번만 센다 (지도 여백도 한 번)', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 640, '폰 아래 시트에서만')
+  // 느린 기기 흉내 — 크기 알림(ResizeObserver)을 0.3초에 한 번만 전한다. 시트 높이가 바뀌는 0.2초 동안에는 첫 알림 하나뿐이다.
+  // 2026-12-28 CI #26(폰)이 이렇게 떨어졌다: 시트 높이 재는 곳(ui/useSheetSize)이 '알림이 140ms 없으면 멈춘 것'으로 보고 오르다 만 높이를 내,
+  // 지도 여백이 두 번 바뀌고 목록은 시트에 가릴 칸까지 센 줄(16개)이 섰다가 10개로 바뀌었다 — 빠른 기기에서는 드러나지 않는다
+  await page.addInitScript((GAP) => {
+    const RO = window.ResizeObserver
+    window.ResizeObserver = class {
+      ro: ResizeObserver
+      constructor(cb: ResizeObserverCallback) {
+        let last = -1e9, pending: ResizeObserverEntry[] | null = null, timer = 0
+        const me = this as unknown as ResizeObserver
+        this.ro = new RO((entries) => {
+          const now = performance.now()
+          if (now - last >= GAP) {
+            last = now
+            cb(entries, me)
+          } else {
+            pending = entries
+            if (!timer) timer = window.setTimeout(() => { timer = 0; last = performance.now(); const e = pending!; pending = null; cb(e, me) }, GAP - (now - last))
+          }
+        })
+      }
+      observe(el: Element, o?: ResizeObserverOptions) { this.ro.observe(el, o) }
+      unobserve(el: Element) { this.ro.unobserve(el) }
+      disconnect() { this.ro.disconnect() }
+    } as unknown as typeof ResizeObserver
+  }, 300)
+  const panel = page.locator('aside.panel')
+  await page.goto('/?kind=I21201')
+  await mapReady(page)
+  await expect(panel).toHaveClass(/sheet-peek/)
+  await page.evaluate(() => window.__jeomji!.map.jumpTo({ center: [126.9075, 37.5545], zoom: 14.6 }))
+  await page.waitForFunction(() => window.__jeomji!.map.loaded() && !window.__jeomji!.map.isMoving())
+  await page.waitForTimeout(800) // 처음 시트 높이 · 여백이 자리 잡은 뒤부터 적는다
+  // 목록을 연 뒤 — 목록 제목의 칸 수가 바뀐 차례와, 지도가 멈출 때마다의 아래 여백
+  await page.evaluate(() => {
+    const w = window as unknown as { __heads: string[]; __pads: number[] }
+    w.__heads = []
+    w.__pads = []
+    const m = window.__jeomji!.map
+    m.on('moveend', () => { const b = m.getPadding().bottom ?? 0; if (w.__pads.at(-1) !== b) w.__pads.push(b) })
+    new MutationObserver(() => {
+      const h = document.querySelector('[data-focus="list"]')?.textContent ?? ''
+      if (/\d/.test(h) && w.__heads.at(-1) !== h) w.__heads.push(h)
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  await page.getByTestId('list-open').click()
+  await expect(panel).toHaveClass(/sheet-half/)
+  await expect(page.getByTestId('list-rows')).toBeVisible()
+  await page.waitForTimeout(1500) // 두 번째로 세는 일이 있으면 이 안에 온다(예전에는 첫 줄이 선 뒤 0.5초쯤)
+  const got = await page.evaluate(() => {
+    const w = window as unknown as { __heads: string[]; __pads: number[] }
+    const m = window.__jeomji!.map, top = document.querySelector('aside.panel')!.getBoundingClientRect().top
+    const stage = m.getContainer().getBoundingClientRect()
+    return { heads: w.__heads, pads: w.__pads, cover: Math.round(stage.bottom - top), padNow: m.getPadding().bottom, head: document.querySelector('[data-focus="list"]')?.textContent }
+  })
+  expect(got.head).toMatch(/^이 화면의 칸 \d+개$/)
+  expect(got.heads).toEqual([got.head]) // 칸 수는 한 번만 선다 — 섰다가 바뀌지 않는다
+  expect(got.pads).toEqual([got.cover + 8]) // 지도 여백도 다 오른 시트 높이로 한 번만
+  expect(got.padNow).toBe(got.cover + 8)
+  // 줄에 선 칸은 모두 시트 위쪽(지도가 보이는 곳)에 있다
+  const tops = await page.getByTestId('list-rows').locator('[data-cell]').evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.cell)))
+  const box = (await panel.boundingBox())!
+  for (const i of tops) {
+    const [lat, lng] = cellToLatLng(cells.h3[i])
+    const p = await page.evaluate(([lng, lat]) => window.__jeomji!.map.project([lng, lat]), [lng, lat])
+    expect(p.y).toBeLessThan(box.y)
+  }
+})
+
 test('후보 찾기 — 시청역 예시에서 차 30분 카페: 깔때기 · 20곳 · 경계선 · 번호, 바꾸면 주소에 남는다', async ({ page }) => {
   test.setTimeout(LONG)
   await page.goto('/?kind=I21201&mode=find')
