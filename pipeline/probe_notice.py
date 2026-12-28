@@ -8,7 +8,8 @@
   - 상권분석서비스: 서울 OpenAPI 추정매출의 가장 최근 분기가 사이트가 배운 매출 기간(manifest sales)의 끝보다 뒤면
   - OpenStreetMap: 사이트 판(sources의 as_of)이 180일 넘게 묵었으면 — 길은 수시로 바뀌지만 반년에 한 번이면 충분(마스터플랜 W7.9)
   - SGIS 격자 통계: manifest에 판이 없어 지난주와 판 이름이 달라졌을 때만
-  - 알아채기 문제: 상가정보 · 상권분석의 판을 두 주 내리 못 읽었으면
+  - 알아채기 문제: 상가정보 · 상권분석의 판을 두 주 내리 못 읽었으면 — 두 번 다 사이트에 닿지도 못했으면(시간 초과 등)
+    '해외 서버에서 안 열림'으로, 그 밖에는 '주소나 형식이 바뀌었을 수 있음'으로 적는다
   제목이 같은 이슈가 이미 있으면(닫힌 것 포함 — '알아채기 문제'는 열린 것만 본다) 다시 열지 않는다.
   건물(GIS건물통합정보)은 다달이 바뀌고 손으로 받는 자료라(W7.9) 알리지 않는다.
 표준 라이브러리만 쓴다. 이슈는 GitHub REST API로(토큰은 GH_TOKEN 또는 GITHUB_TOKEN).
@@ -34,6 +35,8 @@ LABEL = '알아채기'
 OSM_DAYS = 180
 SANGGA_PAGE = 'https://www.data.go.kr/data/15083033/fileData.do'
 FOOT = '\n\n---\n매주 월요일 알아채기(`.github/workflows/probe.yml` · `pipeline/probe_notice.py`)가 연 이슈예요. 일을 마치면 닫아 주세요 — 같은 제목으로는 다시 열지 않아요.'
+# '알아채기 문제'는 열린 이슈만 보고 겹침을 가린다(only_open) — 풀리지 않은 채 닫으면 다음 주에 다시 열린다. 위 글('다시 열지 않아요')을 붙이면 틀린 말이 된다
+FOOT_PROBLEM = '\n\n---\n매주 월요일 알아채기(`.github/workflows/probe.yml` · `pipeline/probe_notice.py`)가 연 이슈예요. 문제가 풀리면 닫아 주세요 — 풀리지 않았는데 닫으면 다음 주에 같은 제목으로 다시 열려요.'
 
 
 @dataclass
@@ -116,6 +119,25 @@ def _state(r: dict | None) -> str:
     return f"{r.get('state')} · {code}"
 
 
+def _why_unread(pid: str, name: str, now_r: dict | None, prev_r: dict | None, res: dict) -> list[str]:
+    """두 주 내리 판을 못 읽은 까닭에 맞는 말.
+    두 번 다 사이트에 닿지도 못했으면(state 'down' — 시간 초과 · 연결 끊김) 주소가 바뀐 것이 아니라 길이 막힌 것일 수 있다:
+    알아채기는 GitHub 서버(해외)에서 돌고, 2026-12에 공공데이터포털 · SGIS · 공정위가 세 주 내리 시간 초과였는데
+    한국(이현준님 Mac)에서는 같은 주소가 바로 열렸다(판도 주소도 그대로 — 12-28 확인). 그때 이슈 글은 '주소나 형식이 바뀌었을 수 있어요'뿐이었다"""
+    if (now_r or {}).get('state') == 'down' and (prev_r or {}).get('state') == 'down':
+        also = [r.get('name', i) for i, r in res.items() if i != pid and r.get('state') == 'down']
+        lines = ['- 두 번 모두 사이트에 닿지 못했어요(시간 초과 등). 알아채기는 GitHub 서버(해외)에서 도는데, 공공데이터포털 같은 자료 사이트는 '
+                 '해외에서 한동안 열리지 않을 때가 있어요 — 주소나 형식은 그대로일 수 있어요.']
+        if also:
+            lines.append(f"- 이번에 함께 안 닿은 곳 {len(also)}곳: {' · '.join(also[:8])}" + (' …' if len(also) > 8 else ''))
+        lines += ['- 이대로면 새 판이 나와도 이 알림(GitHub)은 오지 않아요.',
+                  f'- 할 일: Claude에게 "{name} 새 판이 나왔는지 한국에서 확인해 주세요"라고 하면 Mac 브라우저로 같은 주소를 읽어 확인해요. '
+                  '해외에서 다시 열릴 때까지 이 이슈는 열어 두세요. 다시 열렸는지는 `probe` 가지의 `probe/latest.md`에서 볼 수 있어요.']
+        return lines
+    return ['- 자료 사이트의 주소나 형식이 바뀌었을 수 있어요. 이대로면 새 판이 나와도 알림이 오지 않아요.',
+            '- 할 일: Claude에게 "알아채기 문제 이슈 봐 주세요"라고 하면 돼요. 저절로 풀리면 이 이슈는 닫아 주세요.']
+
+
 def build_notices(cur: dict, prev: dict | None, site: dict, today: date) -> list[Notice]:
     res, old = _by_id(cur), _by_id(prev)
     when = cur.get('checked_kst', '')
@@ -188,10 +210,9 @@ def build_notices(cur: dict, prev: dict | None, site: dict, today: date) -> list
         lines = [f'- 이번({when}): {_state(now_r)}' + (f" · {now_r['error']}" if now_r and now_r.get('error') else ''),
                  f"- 지난번({prev.get('checked_kst', '?')}): {_state(prev_r)}",
                  f"- 주소: {(now_r or prev_r or {}).get('url', '?')}",
-                 '- 자료 사이트의 주소나 형식이 바뀌었을 수 있어요. 이대로면 새 판이 나와도 알림이 오지 않아요.',
-                 f'- 할 일: Claude에게 "알아채기 문제 이슈 봐 주세요"라고 하면 돼요. 저절로 풀리면 이 이슈는 닫아 주세요.']
+                 *_why_unread(pid, name, now_r, prev_r, res)]
         out.append(Notice(f'broken:{pid}', f'알아채기 문제: {name} 판을 두 주 내리 못 읽음',
-                          f'알아채기(probe)가 {name}의 판을 두 주 내리 읽지 못했어요.\n\n' + '\n'.join(lines) + FOOT, only_open=True))
+                          f'알아채기(probe)가 {name}의 판을 두 주 내리 읽지 못했어요.\n\n' + '\n'.join(lines) + FOOT_PROBLEM, only_open=True))
     return out
 
 

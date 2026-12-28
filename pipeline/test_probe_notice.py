@@ -18,8 +18,12 @@ SITE = Path(__file__).resolve().parent.parent / 'web' / 'public' / 'data'
 
 
 def probe(sangga='소상공인시장진흥공단_상가(상권)정보_20260930', sales='20262', store='20262',
-          sgis='국가데이터처_SGIS 격자 통계 및 경계_20250630', when='2026-12-07 06:17 KST') -> dict:
+          sgis='국가데이터처_SGIS 격자 통계 및 경계_20250630', when='2026-12-07 06:17 KST', down=()) -> dict:
+    """down = 닿지도 못한 곳의 id들 — probe.py가 내는 모양 그대로(state 'down' · status 없음 · error · 판 없음)"""
     def r(pid, version, state='ok'):
+        if pid in down:
+            return {'id': pid, 'name': pid, 'url': f'https://example.test/{pid}', 'state': 'down', 'status': None,
+                    'error': 'TimeoutError: timed out', 'version': {}}
         return {'id': pid, 'name': pid, 'url': f'https://example.test/{pid}', 'state': state, 'status': 200, 'version': version}
     return {'checked_kst': when, 'results': [
         r('datagokr-sangga', {'alternateName': sangga, 'dateModified': '2026-10-30'} if sangga else {}),
@@ -81,6 +85,7 @@ class 알림(unittest.TestCase):
         self.assertIn('상가정보 2026Q4 넣어 주세요', n[0].body)
         self.assertIn('v3-20261203-4ebcdd5c', n[0].body)
         self.assertFalse(n[0].only_open)
+        self.assertIn('같은 제목으로는 다시 열지 않아요', n[0].body)  # 새 자료 알림은 닫으면 끝 (문제 이슈와 꼬리말이 다르다)
 
     def test_상가정보_분기_끝이_아닌_판(self):
         self.assertEqual(titles(probe(sangga='…_20261030')), ['새 자료: 상가정보 2026-10-30 기준 판 (분기 끝 판이 아님)'])
@@ -113,6 +118,40 @@ class 알림(unittest.TestCase):
         self.assertEqual(titles(probe(sangga=None), probe()), [])  # 한 주만이면 기다린다
         self.assertEqual(titles(probe(sangga=None), None), [])
         self.assertEqual(titles(probe(sales=None), probe(sales=None)), ['알아채기 문제: 상권분석서비스 매출 판을 두 주 내리 못 읽음'])
+
+    def test_못_읽은_까닭에_맞는_말(self):
+        # ① 두 번 다 닿지도 못함(시간 초과) — 주소가 바뀐 것이 아니라 해외 서버에서 안 열리는 것일 수 있다
+        #    (2026-12: 공공데이터포털이 GitHub Actions에서 세 주 내리 시간 초과, 한국에서는 같은 주소 · 같은 판)
+        dg = ('datagokr-sangga', 'datagokr-sgis-grid')
+        n = build_notices(probe(down=dg), probe(down=dg), BASE, TODAY)
+        self.assertEqual([x.title for x in n], ['알아채기 문제: 상가정보 판을 두 주 내리 못 읽음'])  # 제목은 그대로 — 열려 있는 이슈와 겹침을 가린다
+        self.assertTrue(n[0].only_open)
+        body = n[0].body
+        self.assertIn('down · TimeoutError', body)
+        self.assertIn('GitHub 서버(해외)', body)
+        self.assertIn('"상가정보 새 판이 나왔는지 한국에서 확인해 주세요"', body)
+        self.assertIn('함께 안 닿은 곳 1곳: datagokr-sgis-grid', body)  # 같은 때 안 닿은 다른 곳 — 길이 막혔다는 근거
+        self.assertIn('열어 두세요', body)
+        self.assertNotIn('바뀌었을 수 있어요', body)
+        # 문제 이슈는 풀리지 않은 채 닫으면 다시 열린다(only_open) — '다시 열지 않아요'라고 적지 않는다
+        self.assertIn('다시 열려요', body)
+        self.assertNotIn('다시 열지 않아요', body)
+        # 함께 안 닿은 곳이 없으면 그 줄은 없다
+        self.assertNotIn('함께 안 닿은 곳', build_notices(probe(down=dg[:1]), probe(down=dg[:1]), BASE, TODAY)[0].body)
+        # ② 닿았는데 판을 못 읽음(형식이 바뀜) — 예전 글 그대로
+        body = build_notices(probe(sangga=None), probe(sangga='이름이_바뀜'), BASE, TODAY)[0].body
+        self.assertIn('주소나 형식이 바뀌었을 수 있어요', body)
+        self.assertIn('"알아채기 문제 이슈 봐 주세요"', body)
+        self.assertNotIn('해외', body)
+        self.assertNotIn('다시 열지 않아요', body)
+        # ③ 한 번은 안 닿고 한 번은 닿았는데 못 읽음 — 길 탓만은 아니다: 예전 글
+        body = build_notices(probe(down=dg[:1]), probe(sangga=None), BASE, TODAY)[0].body
+        self.assertIn('주소나 형식이 바뀌었을 수 있어요', body)
+        self.assertNotIn('해외', body)
+        # ④ 안 닿아도 한 주만이면 기다린다 · 서울 OpenAPI도 같은 규칙
+        self.assertEqual(titles(probe(down=dg), probe()), [])
+        body = build_notices(probe(down=('seoul-api-sales',)), probe(down=('seoul-api-sales',)), BASE, TODAY)[0].body
+        self.assertIn('"상권분석서비스 매출 새 판이 나왔는지 한국에서 확인해 주세요"', body)
 
     def test_사이트_값을_못_읽으면_그_규칙만_건너뛴다(self):
         site = {**BASE, 'snapshot': None, 'sales_last': None, 'osm': None}
