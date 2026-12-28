@@ -24,7 +24,7 @@ export interface Site {
   css: string
   /** 아직 검색에 내지 않는 쪽 — noindex를 단다 (pages/picks.json의 live가 false일 때) */
   noindex: boolean
-  /** 방문 통계 비컨 주소(src/stats.ts statsSrc) — 실제 사이트에서 열 때만 싣는다. 없으면 null */
+  /** 방문 통계 비컨 주소(src/stats.ts statsSrc) — 실제 사이트에서 열 때만 싣는다. 없으면 null. 비컨은 type="module" 없이 싣는다(src/stats.ts) */
   beacon: string | null
 }
 
@@ -170,7 +170,7 @@ ${s.noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="stylesh
 <link rel="stylesheet" href="${s.origin}${s.css}">
 <link rel="icon" href="${s.origin}/favicon.svg" type="image/svg+xml">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>${s.beacon ? `
-<script type="module">if (location.hostname === ${JSON.stringify(new URL(s.canon).hostname)}) { const s = document.createElement('script'); s.type = 'module'; s.src = ${JSON.stringify(s.beacon)}; document.head.append(s) }</script>` : ''}
+<script type="module">if (location.hostname === ${JSON.stringify(new URL(s.canon).hostname)}) { const s = document.createElement('script'); s.src = ${JSON.stringify(s.beacon)}; document.head.append(s) }</script>` : ''}
 </head>
 <body>
 <header class="top"><a class="brand" href="${s.origin}/">${HEX_ICON}점지</a><span class="sp"></span><a class="back" href="${s.origin}/">지도 열기 →</a></header>

@@ -12,6 +12,7 @@ import { LEVEL_COLORS, STORE_COLORS } from '../src/map/palette'
 import { FEW, buildDongs, dongName, loadAll } from '../pages/data'
 import { PAGES_CSS, contrast, inkOn, pairPath } from '../pages/render'
 import { type Picks, CANON, MIN_CELLS, MIN_SHOPS, ROOT, buildSite, encPath } from '../pages/site'
+import { statsSrc } from '../src/stats'
 import { type RecRow, headRec } from '../pages/stats'
 
 const a = loadAll(fileURLToPath(new URL('../public/data', import.meta.url)))
@@ -189,6 +190,17 @@ describe('요약 쪽 — 쪽 모양 · 검색에 내기', () => {
     expect(readFileSync(new URL('../src/ui/Home.tsx', import.meta.url), 'utf8')).toContain(`href="${ROOT}/"`)
     expect(readFileSync(new URL('../public/about.html', import.meta.url), 'utf8')).toContain(`href="${ROOT}/"`)
     expect(live.pages.has(`${ROOT}/`)).toBe(true)
+  })
+
+  // 2026-12-28 — module로 실으면 비컨이 자기 토큰을 찾지 못해 아무것도 보내지 않는다 (tests/stats.test.ts · e2e/stats.spec.ts)
+  it('방문 통계 비컨 — 넘겨받았을 때만, 실제 주소에서만, module이 아닌 보통 스크립트로', () => {
+    const src = statsSrc(new URL(CANON).hostname, '')!
+    const on = buildSite(a, picks, { beacon: src })
+    for (const [p, html] of on.pages) {
+      expect(html, p).toContain(`if (location.hostname === "isohex.leehyeonjun.com") { const s = document.createElement('script'); s.src = ${JSON.stringify(src)}; document.head.append(s) }`)
+      expect(html.match(/cloudflareinsights/g)?.length, p).toBe(1)
+    }
+    for (const html of quiet.pages.values()) expect(html).not.toContain('cloudflareinsights')
   })
 
   it('주소는 NFC — 자모를 풀어 쓴 이름이면 실제 사이트에서 404가 난다', () => {

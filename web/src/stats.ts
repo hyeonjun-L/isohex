@@ -17,8 +17,10 @@ export function statsSrc(host: string, search: string): string | null {
 export function loadStats(): void {
   const src = statsSrc(location.hostname, location.search)
   if (!src) return
+  // type="module"로 싣지 않는다 — 비컨은 자기 설정(주소 뒤 token · spa)을 document.currentScript에서 읽는데, module 스크립트에서는 그 값이 null이라
+  // 토큰을 찾지 못하고 아무것도 보내지 않는다. 11-27 ~ 12-28에는 Cloudflare가 자동으로 넣은 스크립트가 대신 세고 있어 드러나지 않았다
+  // (같은 줄이 public/about.html · pages/render.ts에도 있다 — 세 곳을 함께 본다: e2e/stats.spec.ts)
   const s = document.createElement('script')
-  s.type = 'module' // Cloudflare 안내대로 — 아주 오래된 브라우저(IE)에서는 싣지 않는다
   s.src = src
   document.head.append(s)
 }
